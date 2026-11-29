@@ -59,6 +59,13 @@ export default async function proxy(request: NextRequest) {
   const isPublicFile = /^\/(developa|icons|network|ads)\//.test(path) || ['/sw.js', '/site-sw.js', '/manifest.json', '/developa-icon.svg'].includes(path)
   const shouldBypass = isPublicFile || bypassPrefixes.some((prefix) => path === prefix.replace(/\/$/, '') || path.startsWith(prefix))
 
+  const hasSessionCookie = request.cookies.getAll().some((c) => c.name.startsWith('sb-'))
+  const isPublicCacheable = (request.method === 'GET' || request.method === 'HEAD') && !hasSessionCookie && !shouldBypass && !path.startsWith('/create')
+  const applyPublicCache = (res: NextResponse) => {
+    if (isPublicCacheable) res.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300')
+    return res
+  }
+
   // Portal routing: create.developa.me -> /create
   if (isCreatePortal && !shouldBypass) {
     const url = request.nextUrl.clone()
@@ -79,7 +86,7 @@ export default async function proxy(request: NextRequest) {
       res.headers.set('Content-Security-Policy', CSP)
       res.headers.set('x-brand', 'developa')
       res.headers.set('x-forum-slug', customSlug)
-      return res
+      return applyPublicCache(res)
     }
   }
 
@@ -92,7 +99,7 @@ export default async function proxy(request: NextRequest) {
       res.headers.set('Content-Security-Policy', CSP)
       res.headers.set('x-brand', 'developa')
       res.headers.set('x-forum-slug', forumSubdomain)
-      return res
+      return applyPublicCache(res)
     }
   }
 
@@ -137,7 +144,7 @@ export default async function proxy(request: NextRequest) {
       const res = NextResponse.rewrite(url, { request })
       res.headers.set('Content-Security-Policy', CSP)
       res.headers.set('x-brand', 'developa')
-      return res
+      return applyPublicCache(res)
     }
   } else {
     // If on main site and redirection to developa.me is enabled via env var
@@ -163,7 +170,16 @@ export default async function proxy(request: NextRequest) {
     return response
   }
 
-  const { data: { user } } = await supabase.auth.getUser()
+  let user: { id: string; email?: string } | null = null
+  if (typeof supabase.auth.getClaims === 'function') {
+    const { data: claimsData } = await supabase.auth.getClaims()
+    const claims = claimsData?.claims as { sub?: string; email?: string } | undefined
+    if (claims?.sub) user = { id: claims.sub, email: claims.email }
+  }
+  if (!user) {
+    const { data: { user: fetchedUser } } = await supabase.auth.getUser()
+    user = fetchedUser
+  }
 
   // Protect dashboard and admin routes
   if ((path.startsWith('/dashboard') || path.startsWith('/admin')) && !user) {
@@ -179,8 +195,13 @@ export default async function proxy(request: NextRequest) {
   // Isolate Developa site owners from YourResearchWriter's shared /dashboard and /admin routes:
   // non-platform-admin users on Developa domains are routed to /create (their own sites hub).
   if (user && (path.startsWith('/admin') || (path.startsWith('/dashboard') && (isDevelopaDomain || isCreatePortal || Boolean(forumSubdomain))))) {
-    const { data: profile } = await supabase.from('profiles').select('is_admin').eq('id', user.id).single()
-    if (!profile?.is_admin) {
+    const adminEmail = (process.env.ADMIN_EMAIL || 'yourwriterofficial@gmail.com').toLowerCase()
+    let isAdmin = user.email?.toLowerCase() === adminEmail
+    if (!isAdmin) {
+      const { data: profile } = await supabase.from('profiles').select('is_admin').eq('id', user.id).single()
+      isAdmin = profile?.is_admin === true
+    }
+    if (!isAdmin) {
       const dest = (isDevelopaDomain || isCreatePortal || Boolean(forumSubdomain)) ? '/create' : '/dashboard/client'
       const response = NextResponse.redirect(new URL(dest, request.url))
       response.headers.set('Content-Security-Policy', CSP)

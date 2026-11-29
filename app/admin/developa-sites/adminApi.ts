@@ -1,6 +1,6 @@
 /** Small helper for the platform admin screens. */
 export async function adminApi<T = Record<string, unknown>>(url: string, method = 'GET', body?: unknown) {
-  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: method === 'GET' ? 'default' : 'no-store' });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   return { ok: res.ok, status: res.status, data };
 }

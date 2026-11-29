@@ -24,7 +24,7 @@ export default function SupportInboxTab({ flash }: { flash: (ok: boolean, text: 
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await fetch('/api/admin/developa-support', { cache: 'no-store' });
+    const res = await fetch('/api/admin/developa-support');
     const data = await res.json().catch(() => ({}));
     setRequests(Array.isArray(data.requests) ? data.requests : []);
     setNeedsUpdate(!!data.needs_update);

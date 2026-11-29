@@ -220,12 +220,9 @@ export async function requireOwnedSite(slug: string, allowedRoles: SiteRole[] = 
 
 /** True when the signed-in user is a platform admin (the founder side). */
 export async function isPlatformAdmin(): Promise<boolean> {
-  const { createClient: createServerClient } = await import('@/lib/supabase/server');
-  const supabase = await createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return false;
-  const { data: profile } = await supabaseAdmin.from('profiles').select('is_admin').eq('id', user.id).single();
-  return profile?.is_admin === true;
+  const { requireAdmin } = await import('@/lib/adminAuth');
+  const guard = await requireAdmin();
+  return guard.ok;
 }
 
 /** Download links for the digital items in an order. Only call this once the order is paid. */

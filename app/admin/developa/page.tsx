@@ -14,7 +14,7 @@ const naira = (n: number) => '₦' + Math.round(n).toLocaleString('en-NG');
 
 async function get<T>(url: string): Promise<T | null> {
   try {
-    const r = await fetch(url, { cache: 'no-store' });
+    const r = await fetch(url);
     return r.ok ? ((await r.json()) as T) : null;
   } catch {
     return null;

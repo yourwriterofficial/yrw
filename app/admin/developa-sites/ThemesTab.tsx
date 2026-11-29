@@ -8,7 +8,7 @@ interface Purchase { id: string; template_id: string; amount: number; status: 'p
 const naira = (n: number) => '₦' + Number(n).toLocaleString('en-NG');
 
 async function api<T = Record<string, unknown>>(method: string, body?: unknown) {
-  const res = await fetch('/api/admin/developa-themes', { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const res = await fetch('/api/admin/developa-themes', { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: method === 'GET' ? 'default' : 'no-store' });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   return { ok: res.ok, data };
 }

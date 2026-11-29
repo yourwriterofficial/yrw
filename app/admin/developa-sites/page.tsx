@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import PageHeader from '@/app/components/ui/PageHeader';
 import { formatMoney, type ForumSummary } from '@/lib/forums';
 import { PLANS, PLAN_ORDER, PAID_TIERS, daysLeft, effectiveTier, type PlanTier } from '@/lib/plans';
@@ -36,8 +36,13 @@ const TAB_INFO: Record<Tab, [string, string]> = {
 };
 const naira = (n: number) => '₦' + Math.round(n).toLocaleString('en-NG');
 
-async function api<T = Record<string, unknown>>(url: string, method = 'GET', body?: unknown) {
-  const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+async function api<T = Record<string, unknown>>(url: string, method = 'GET', body?: unknown, fresh = false) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+    cache: method !== 'GET' || fresh ? 'no-store' : 'default',
+  });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   return { ok: res.ok, data };
 }
@@ -54,46 +59,100 @@ export default function AdminDevelopaSitesPage() {
     return () => { window.removeEventListener('admintab', read); window.removeEventListener('popstate', read); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const setTab = (t: Tab) => { setTabState(t); window.history.replaceState(null, '', `?tab=${t}`); window.dispatchEvent(new Event('admintab')); };
+  const setTab = (t: Tab) => {
+    setTabState(t);
+    const params = new URLSearchParams(window.location.search);
+    params.set('tab', t);
+    window.history.replaceState(null, '', `?${params.toString()}`);
+    window.dispatchEvent(new Event('admintab'));
+  };
   const [sites, setSites] = useState<AdminSiteRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [settlements, setSettlements] = useState<MonthlySettlementRow[]>([]);
   const [ads, setAds] = useState<AdRow[]>([]);
-  const [needsUpdate, setNeedsUpdate] = useState(false);
+  const [payNeedsUpdate, setPayNeedsUpdate] = useState(false);
+  const [adsNeedUpdate, setAdsNeedUpdate] = useState(false);
+  const needsUpdate = payNeedsUpdate || adsNeedUpdate;
   const [controlNeedsUpdate, setControlNeedsUpdate] = useState(false);
   const [siteStates, setSiteStates] = useState<Record<string, SiteStateRow>>({});
   const [openSiteId, setOpenSiteId] = useState<string | null>(null);
   const [userStates, setUserStates] = useState<Record<string, UserStateRow>>({});
-  const [loading, setLoading] = useState(true);
+  const [sitesLoading, setSitesLoading] = useState(false);
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [adsLoading, setAdsLoading] = useState(false);
+  const loadedRef = useRef({ sites: false, payments: false, ads: false, control: false });
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    const [s, p, a, c] = await Promise.all([
-      api<{ sites?: AdminSiteRow[]; monthly_settlements?: MonthlySettlementRow[] }>('/api/admin/developa-sites'),
-      api<{ payments?: PaymentRow[]; needs_update?: boolean }>('/api/admin/developa-sites/payments'),
-      api<{ ads?: AdRow[]; needs_update?: boolean }>('/api/admin/developa-ads'),
-      api<{ sites?: Record<string, SiteStateRow>; users?: Record<string, UserStateRow>; needs_update?: boolean }>('/api/admin/developa-control'),
-    ]);
-    setSiteStates(c.data.sites || {});
-    setUserStates(c.data.users || {});
-    setControlNeedsUpdate(!!c.data.needs_update);
-    setSites(s.data.sites || []);
-    setSettlements(s.data.monthly_settlements || []);
-    setPayments(p.data.payments || []);
-    setAds(a.data.ads || []);
-    setNeedsUpdate(!!p.data.needs_update || !!a.data.needs_update);
-    setLoading(false);
+  const loadForTab = useCallback(async (activeTab: Tab, force = false) => {
+    const needSites = activeTab === 'sites' || activeTab === 'payments' || activeTab === 'ads' || activeTab === 'announce';
+    const needControl = activeTab === 'sites';
+    const needPayments = activeTab === 'sites' || activeTab === 'payments';
+    const needAds = activeTab === 'ads';
+
+    const jobs: Promise<void>[] = [];
+
+    if (needSites && (force || !loadedRef.current.sites)) {
+      if (!loadedRef.current.sites) setSitesLoading(true);
+      jobs.push(
+        api<{ sites?: AdminSiteRow[]; monthly_settlements?: MonthlySettlementRow[] }>(force ? '/api/admin/developa-sites?fresh=1' : '/api/admin/developa-sites', 'GET', undefined, force).then((s) => {
+          setSites(s.data.sites || []);
+          setSettlements(s.data.monthly_settlements || []);
+          loadedRef.current.sites = true;
+          setSitesLoading(false);
+        }).catch(() => setSitesLoading(false))
+      );
+    }
+
+    if (needControl && (force || !loadedRef.current.control)) {
+      jobs.push(
+        api<{ sites?: Record<string, SiteStateRow>; users?: Record<string, UserStateRow>; needs_update?: boolean }>('/api/admin/developa-control').then((c) => {
+          setSiteStates(c.data.sites || {});
+          setUserStates(c.data.users || {});
+          setControlNeedsUpdate(!!c.data.needs_update);
+          loadedRef.current.control = true;
+        })
+      );
+    }
+
+    if (needPayments && (force || !loadedRef.current.payments)) {
+      if (!loadedRef.current.payments) setPaymentsLoading(true);
+      jobs.push(
+        api<{ payments?: PaymentRow[]; needs_update?: boolean }>('/api/admin/developa-sites/payments').then((p) => {
+          setPayments(p.data.payments || []);
+          setPayNeedsUpdate(!!p.data.needs_update);
+          loadedRef.current.payments = true;
+          setPaymentsLoading(false);
+        }).catch(() => setPaymentsLoading(false))
+      );
+    }
+
+    if (needAds && (force || !loadedRef.current.ads)) {
+      if (!loadedRef.current.ads) setAdsLoading(true);
+      jobs.push(
+        api<{ ads?: AdRow[]; needs_update?: boolean }>('/api/admin/developa-ads').then((a) => {
+          setAds(a.data.ads || []);
+          setAdsNeedUpdate(!!a.data.needs_update);
+          loadedRef.current.ads = true;
+          setAdsLoading(false);
+        }).catch(() => setAdsLoading(false))
+      );
+    }
+
+    if (jobs.length) await Promise.allSettled(jobs);
   }, []);
+
+  const loadAll = useCallback(async () => {
+    await loadForTab(tab, true);
+  }, [loadForTab, tab]);
 
   useEffect(() => {
     let active = true;
     (async () => {
       await Promise.resolve();
-      if (active) await loadAll();
+      if (active) await loadForTab(tab, false);
     })();
     return () => { active = false; };
-  }, [loadAll]);
+  }, [loadForTab, tab]);
 
   const flash = (ok: boolean, text: string) => { setNote({ ok, text }); setTimeout(() => setNote(null), 5000); };
 
@@ -121,6 +180,24 @@ export default function AdminDevelopaSitesPage() {
         actions={<button onClick={loadAll} className="px-4 h-10 rounded-xl text-sm font-medium border border-theme hover:bg-hover">Refresh</button>}
       />
 
+      <nav aria-label="Platform admin tabs" className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTab(t)}
+            aria-current={tab === t ? 'page' : undefined}
+            className={`h-9 px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-colors shrink-0 ${
+              tab === t
+                ? 'border-accent bg-accent text-[var(--accent-foreground)]'
+                : 'border-theme bg-card text-secondary hover:bg-hover hover:text-primary'
+            }`}
+          >
+            {TAB_INFO[t][0]}
+          </button>
+        ))}
+      </nav>
+
       {needsUpdate && (
         <p className="text-sm text-warning border border-warning/30 rounded-xl p-4">
           Plan payments and platform ads need migration <span className="font-mono">20261114010000_site_owner_tools.sql</span> to be applied first.
@@ -141,18 +218,14 @@ export default function AdminDevelopaSitesPage() {
       </div>}
 
 
-      {loading ? <p className="text-sm text-secondary">Loading…</p> : (
-        <>
-          {tab === 'sites' && <SitesTab sites={sites} reload={loadAll} flash={flash} siteStates={siteStates} userStates={userStates} openSiteId={openSiteId} clearOpenSite={() => setOpenSiteId(null)} />}
-          {tab === 'reports' && <ReportsTab flash={flash} openSite={(id) => { setOpenSiteId(id); setTab('sites'); }} />}
-          {tab === 'announce' && <AnnounceTab sites={sites} flash={flash} />}
-          {tab === 'payments' && <PaymentsTab payments={payments} settlements={settlements} />}
-          {tab === 'themes' && <ThemesTab flash={flash} />}
-          {tab === 'ads' && <AdsTab ads={ads} sites={sites} reload={loadAll} flash={flash} />}
-          {tab === 'support' && <SupportInboxTab flash={flash} />}
-          {tab === 'audit' && <AuditTab />}
-        </>
-      )}
+      {tab === 'sites' && (sitesLoading ? <p className="text-sm text-secondary">Loading sites…</p> : <SitesTab sites={sites} reload={loadAll} flash={flash} siteStates={siteStates} userStates={userStates} openSiteId={openSiteId} clearOpenSite={() => setOpenSiteId(null)} />)}
+      {tab === 'reports' && <ReportsTab flash={flash} openSite={(id) => { setOpenSiteId(id); setTab('sites'); }} />}
+      {tab === 'announce' && <AnnounceTab sites={sites} flash={flash} />}
+      {tab === 'payments' && (paymentsLoading && sitesLoading ? <p className="text-sm text-secondary">Loading payments…</p> : <PaymentsTab payments={payments} settlements={settlements} />)}
+      {tab === 'themes' && <ThemesTab flash={flash} />}
+      {tab === 'ads' && (adsLoading ? <p className="text-sm text-secondary">Loading ads…</p> : <AdsTab ads={ads} sites={sites} reload={loadAll} flash={flash} />)}
+      {tab === 'support' && <SupportInboxTab flash={flash} />}
+      {tab === 'audit' && <AuditTab />}
     </div>
   );
 }

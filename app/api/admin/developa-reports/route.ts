@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import xss from 'xss';
 import { requireAdmin } from '@/lib/adminAuth';
+import { getTestSiteIds } from '@/lib/adminFilters';
 import { isMissingRelationError, supabaseAdmin } from '@/lib/forumServer';
 import { writeAudit } from '@/lib/adminState';
 
@@ -14,18 +15,23 @@ export async function GET(request: Request) {
   const status = new URL(request.url).searchParams.get('status');
   let q = supabaseAdmin.from('site_reports').select('*').order('created_at', { ascending: false }).limit(200);
   if (status && ['open', 'reviewing', 'actioned', 'dismissed'].includes(status)) q = q.eq('status', status);
-  const { data, error } = await q;
+  const [{ data, error }, testSiteIds] = await Promise.all([q, getTestSiteIds(guard.admin)]);
   if (error) return NextResponse.json({ reports: [], open_count: 0, needs_update: isMissingRelationError(error) });
 
-  const reports = data || [];
+  const reports = (data || []).filter((r) => !testSiteIds.has(r.site_id as string));
   const siteIds = Array.from(new Set(reports.map((r) => r.site_id as string)));
   const [{ data: sites }, openAll] = await Promise.all([
     siteIds.length ? supabaseAdmin.from('forums').select('id, name, slug, owner_id').in('id', siteIds) : Promise.resolve({ data: [] }),
-    supabaseAdmin.from('site_reports').select('site_id', { count: 'exact' }).in('status', ['open', 'reviewing']),
+    supabaseAdmin.from('site_reports').select('site_id').in('status', ['open', 'reviewing']),
   ]);
   const siteById = new Map((sites || []).map((s) => [s.id as string, s]));
   const openBySite = new Map<string, number>();
-  for (const r of openAll.data || []) openBySite.set(r.site_id as string, (openBySite.get(r.site_id as string) || 0) + 1);
+  let openCount = 0;
+  for (const r of openAll.data || []) {
+    if (testSiteIds.has(r.site_id as string)) continue;
+    openCount += 1;
+    openBySite.set(r.site_id as string, (openBySite.get(r.site_id as string) || 0) + 1);
+  }
 
   // The title of the reported product or post, so the admin sees what it is without opening anything.
   const productIds = reports.filter((r) => r.target_type === 'product' && r.target_id).map((r) => r.target_id as string);
@@ -37,7 +43,7 @@ export async function GET(request: Request) {
   const titleOf = new Map<string, string>([...(prods.data || []), ...(threads.data || [])].map((x) => [x.id as string, x.title as string]));
 
   return NextResponse.json({
-    open_count: openAll.count ?? 0,
+    open_count: openCount,
     reports: reports.map((r) => ({
       ...r,
       reporter_key: undefined,

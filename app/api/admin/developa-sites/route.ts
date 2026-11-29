@@ -1,45 +1,53 @@
 import { NextResponse } from 'next/server';
-import { createClient as createServerClient } from '@/lib/supabase/server';
+import { requireAdmin } from '@/lib/adminAuth';
+import { getTestSiteIds } from '@/lib/adminFilters';
 import { supabaseAdmin, resolveAuthorNames, isMissingColumnError } from '@/lib/forumServer';
 import { PLANS, PLAN_ORDER, PAID_TIERS, type PlanTier } from '@/lib/plans';
 
+// Same admin check as the other /api/admin/developa-* routes (profile flag or the owner's admin email).
 async function verifyAdmin() {
-  const supabase = await createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return false;
-  const { data: profile } = await supabaseAdmin
-    .from('profiles')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single();
-  return profile?.is_admin === true;
+  const guard = await requireAdmin();
+  return guard.ok ? guard : null;
 }
 
-export async function GET() {
+let sitesCache: { payload: unknown; expiresAt: number } | null = null;
+const SITES_CACHE_TTL_MS = 10_000;
+
+export async function GET(request: Request) {
   try {
     const isAdmin = await verifyAdmin();
     if (!isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-    const [sitesRes, productsRes, ordersRes] = await Promise.all([
+    const fresh = new URL(request.url).searchParams.get('fresh') === '1';
+    if (!fresh && sitesCache && sitesCache.expiresAt > Date.now()) {
+      return NextResponse.json(sitesCache.payload, {
+        headers: { 'Cache-Control': 'private, max-age=10, stale-while-revalidate=30' },
+      });
+    }
+
+    const [sitesRes, productsRes, ordersRes, testSiteIds] = await Promise.all([
       supabaseAdmin.from('forums').select('*').order('created_at', { ascending: false }),
-      supabaseAdmin.from('site_products').select('id, site_id, is_active'),
-      supabaseAdmin.from('site_orders').select('id, site_id, total_amount, payment_status, platform_fee_ngn, seller_net_ngn, created_at'),
+      supabaseAdmin.from('site_products').select('site_id'),
+      supabaseAdmin.from('site_orders').select('site_id, total_amount, payment_status, platform_fee_ngn, seller_net_ngn, created_at'),
+      getTestSiteIds(isAdmin.admin),
     ]);
 
     if (sitesRes.error) throw sitesRes.error;
-    const sites = sitesRes.data || [];
+    const sites = (sitesRes.data || []).filter((s) => !testSiteIds.has(s.id));
 
     const ownerNames = await resolveAuthorNames(sites.map((s) => s.owner_id));
 
-    // Aggregate counts + monthly admin settlements
+    // Aggregate counts + monthly admin settlements (real user stores only)
     const productsBySite = new Map<string, number>();
     for (const p of productsRes.data || []) {
+      if (testSiteIds.has(p.site_id)) continue;
       productsBySite.set(p.site_id, (productsBySite.get(p.site_id) || 0) + 1);
     }
 
     const ordersBySite = new Map<string, { count: number; gmv: number }>();
     const monthlyMap = new Map<string, { month: string; orders: number; gross: number; platform_fee: number; seller_net: number }>();
     for (const o of ordersRes.data || []) {
+      if (testSiteIds.has(o.site_id)) continue;
       const cur = ordersBySite.get(o.site_id) || { count: 0, gmv: 0 };
       const gross = Number(o.total_amount ?? 0);
       cur.count += 1;
@@ -67,7 +75,11 @@ export async function GET() {
 
     const monthly_settlements = Array.from(monthlyMap.values()).sort((a, b) => b.month.localeCompare(a.month));
 
-    return NextResponse.json({ sites: enriched, monthly_settlements });
+    const payload = { sites: enriched, monthly_settlements };
+    sitesCache = { payload, expiresAt: Date.now() + SITES_CACHE_TTL_MS };
+    return NextResponse.json(payload, {
+      headers: { 'Cache-Control': 'private, max-age=10, stale-while-revalidate=30' },
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to load sites';
     return NextResponse.json({ error: message }, { status: 500 });
@@ -108,6 +120,7 @@ export async function PATCH(request: Request) {
       }
       throw error;
     }
+    sitesCache = null;
     return NextResponse.json({ site: updated });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to update site';
@@ -142,14 +155,11 @@ export async function POST(request: Request) {
     const base = site.plan_expires_at && new Date(site.plan_expires_at).getTime() > Date.now() ? new Date(site.plan_expires_at) : new Date();
     base.setMonth(base.getMonth() + months);
 
-    const supabase = await createServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
     const { error: payErr } = await supabaseAdmin.from('site_plan_payments').insert({
       site_id: site.id, plan_tier: tier, months, amount,
       reference: body.reference ? String(body.reference).slice(0, 120) : null,
       note: body.note ? String(body.note).slice(0, 300) : null,
-      recorded_by: user?.id ?? null,
+      recorded_by: isAdmin.userId,
     });
     if (payErr) return NextResponse.json({ error: 'Plan payments need the latest database update first.' }, { status: 503 });
 
@@ -160,6 +170,7 @@ export async function POST(request: Request) {
       .select('*')
       .single();
     if (error) throw error;
+    sitesCache = null;
     return NextResponse.json({ site: updated });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to record payment';

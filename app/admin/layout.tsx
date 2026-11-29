@@ -11,7 +11,6 @@ import NotificationBell from '@/app/components/ui/NotificationBell';
 import { Avatar } from '@/app/components/ui/Avatar';
 import Button from '@/app/components/ui/Button';
 import { Breadcrumb } from '@/app/components/ui/Breadcrumb';
-import Card from '@/app/components/ui/Card';
 
 type NavItem = { href: string; label: string; icon: typeof lucide.LayoutDashboard; exact?: boolean; tab?: string; defaultTab?: boolean; external?: string };
 type NavGroup = { label: string; items: NavItem[] };
@@ -145,14 +144,18 @@ function onDevelopaHost(): boolean {
     if (forced === 'developa') return true;
   } catch { /* storage blocked: use the address */ }
   const host = window.location.hostname;
-  return host.includes('developa') || new URLSearchParams(window.location.search).get('brand') === 'developa';
+  const brandDevelopa = new URLSearchParams(window.location.search).get('brand') === 'developa';
+  if (brandDevelopa) {
+    try { sessionStorage.setItem('admin_ws', 'developa'); } catch { /* ignore */ }
+  }
+  return host.includes('developa') || brandDevelopa;
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<{ id?: string; email?: string } | null>(null);
   const [checkingAdmin, setCheckingAdmin] = useState(true);
   const [isDevelopa, setIsDevelopa] = useState(false);
   const [inboxUnread, setInboxUnread] = useState(0);
@@ -165,7 +168,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     window.addEventListener('popstate', read);
     return () => { window.removeEventListener('admintab', read); window.removeEventListener('popstate', read); };
   }, [pathname]);
-  useEffect(() => { setIsDevelopa(onDevelopaHost()); }, []);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setIsDevelopa(onDevelopaHost()));
+    return () => cancelAnimationFrame(id);
+  }, []);
   const navGroups = isDevelopa ? DEVELOPA_NAV_GROUPS : NAV_GROUPS;
   const navItems = navGroups.flatMap((g) => g.items);
   const portalHref = isDevelopa ? '/create' : '/dashboard/client';
@@ -178,18 +184,31 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (!data?.user) {
+    // The proxy has already verified this user with Supabase on the server, so read the local session here instead of a second network round-trip.
+    supabase.auth.getSession().then(async ({ data: sessionData }) => {
+      const u = sessionData?.session?.user ?? null;
+      if (!u) {
         router.replace('/login');
         return;
       }
-      const { data: profile } = await supabase.from('profiles').select('is_admin').eq('id', data.user.id).single();
+      // Show the shell immediately if this tab already verified this user; still re-verify in the background.
+      let fastOk = false;
+      try { fastOk = sessionStorage.getItem('admin_verified_uid') === u.id; } catch { /* ignore */ }
+      if (fastOk) {
+        setUser(u);
+        setCheckingAdmin(false);
+      }
+      const { data: profile } = await supabase.from('profiles').select('is_admin').eq('id', u.id).single();
       if (!profile?.is_admin) {
+        try { sessionStorage.removeItem('admin_verified_uid'); } catch { /* ignore */ }
         router.replace(onDevelopaHost() ? '/create' : '/dashboard/client');
         return;
       }
-      setUser(data.user);
-      setCheckingAdmin(false);
+      try { sessionStorage.setItem('admin_verified_uid', u.id); } catch { /* ignore */ }
+      if (!fastOk) {
+        setUser(u);
+        setCheckingAdmin(false);
+      }
       // Unread support mail, shown as a badge on the inbox link and refreshed every minute.
       const poll = () => fetch('/api/admin/inbox/threads?limit=1&status=open').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j?.counts) setInboxUnread(Number(j.counts.unread) || 0); }).catch(() => undefined);
       void poll();
@@ -209,7 +228,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     router.push('/');
   };
 
-  const hrefFor = (item: NavItem) => (item.tab ? `${item.href}?tab=${item.tab}` : item.href);
+  const hrefFor = (item: NavItem) => {
+    const brand = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('brand') : null;
+    const params = new URLSearchParams();
+    if (item.tab) params.set('tab', item.tab);
+    if (brand) params.set('brand', brand);
+    const qs = params.toString();
+    return qs ? `${item.href}?${qs}` : item.href;
+  };
   const isActive = (item: NavItem) => {
     if (item.external) return false;
     const onPath = item.exact ? pathname === item.href : pathname === item.href || !!pathname?.startsWith(item.href + '/');

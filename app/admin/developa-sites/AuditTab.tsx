@@ -15,12 +15,19 @@ function tone(action: string) {
 /** The trail of what every admin has done: status changes, bans, plan gifts, announcements. Newest first, grouped by day. */
 export default function AuditTab() {
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [loading, setLoading] = useState(true);
   const [needsUpdate, setNeedsUpdate] = useState(false);
   const [q, setQ] = useState('');
 
   useEffect(() => {
     let a = true;
-    adminApi<{ entries?: Entry[]; needs_update?: boolean }>('/api/admin/developa-audit').then((r) => { if (a) { setEntries(r.data.entries || []); setNeedsUpdate(!!r.data.needs_update); } });
+    adminApi<{ entries?: Entry[]; needs_update?: boolean }>('/api/admin/developa-audit').then((r) => {
+      if (a) {
+        setEntries(r.data.entries || []);
+        setNeedsUpdate(!!r.data.needs_update);
+        setLoading(false);
+      }
+    });
     return () => { a = false; };
   }, []);
 
@@ -43,7 +50,7 @@ export default function AuditTab() {
     <div className="space-y-4">
       {needsUpdate && <p className="text-sm text-warning">Run the <span className="font-mono">platform_admin_controls</span> migration to start keeping this history.</p>}
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the history" aria-label="Search the history" className="h-10 w-full max-w-md rounded-xl border border-theme bg-card px-3 text-sm" />
-      {days.length === 0 ? <p className="text-sm text-secondary border border-dashed border-theme rounded-2xl p-8 text-center">Nothing here yet.</p> : (
+      {loading ? <p className="text-sm text-secondary">Loading history…</p> : days.length === 0 ? <p className="text-sm text-secondary border border-dashed border-theme rounded-2xl p-8 text-center">Nothing here yet.</p> : (
         <div className="space-y-6">
           {days.map((d) => (
             <section key={d.label}>

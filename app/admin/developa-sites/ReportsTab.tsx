@@ -20,13 +20,16 @@ const FILTERS = [['open', 'Open'], ['reviewing', 'Looking into'], ['actioned', '
 export default function ReportsTab({ flash, openSite }: { flash: (ok: boolean, t: string) => void; openSite: (siteId: string) => void }) {
   const [filter, setFilter] = useState<string>('open');
   const [reports, setReports] = useState<Report[]>([]);
+  const [loading, setLoading] = useState(true);
   const [needsUpdate, setNeedsUpdate] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const r = await adminApi<{ reports?: Report[]; needs_update?: boolean }>(`/api/admin/developa-reports${filter ? `?status=${filter}` : ''}`);
     setReports(r.data.reports || []);
     setNeedsUpdate(!!r.data.needs_update);
+    setLoading(false);
   }, [filter]);
   useEffect(() => { let a = true; (async () => { await Promise.resolve(); if (a) await load(); })(); return () => { a = false; }; }, [load]);
 
@@ -55,7 +58,7 @@ export default function ReportsTab({ flash, openSite }: { flash: (ok: boolean, t
       <div className="flex flex-wrap gap-2">
         {FILTERS.map(([k, l]) => <button key={l} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`h-9 px-4 rounded-full text-sm border ${filter === k ? 'border-accent bg-accent/10 font-medium' : 'border-theme hover:bg-hover'}`}>{l}</button>)}
       </div>
-      {reports.length === 0 ? <p className="text-sm text-secondary border border-dashed border-theme rounded-2xl p-8 text-center">No reports here.</p> : (
+      {loading ? <p className="text-sm text-secondary">Loading reports…</p> : reports.length === 0 ? <p className="text-sm text-secondary border border-dashed border-theme rounded-2xl p-8 text-center">No reports here.</p> : (
         <div className="space-y-3">
           {reports.map((rp) => (
             <article key={rp.id} className="g-card p-4 space-y-3">

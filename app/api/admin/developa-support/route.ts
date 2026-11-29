@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import xss from 'xss';
-import { isMissingRelationError, isPlatformAdmin, supabaseAdmin } from '@/lib/forumServer';
+import { isMissingRelationError, supabaseAdmin } from '@/lib/forumServer';
+import { requireAdmin } from '@/lib/adminAuth';
+import { getTestSiteIds } from '@/lib/adminFilters';
 import { sendSystemEmail } from '@/lib/emailService';
 import { emailShell } from '@/lib/emailTemplates';
 import { siteUrl } from '@/lib/siteUrl';
@@ -17,15 +19,19 @@ const esc = (v: unknown) =>
 
 export async function GET() {
   try {
-    if (!(await isPlatformAdmin())) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const guard = await requireAdmin();
+    if (!guard.ok) {
+      return NextResponse.json({ error: guard.error }, { status: guard.status });
     }
 
-    const { data, error } = await supabaseAdmin
-      .from('site_support_requests')
-      .select('id, site_id, user_id, subject, message, whatsapp_number, status, admin_reply, created_at, updated_at')
-      .order('created_at', { ascending: false })
-      .limit(100);
+    const [{ data, error }, testSiteIds] = await Promise.all([
+      supabaseAdmin
+        .from('site_support_requests')
+        .select('id, site_id, user_id, subject, message, whatsapp_number, status, admin_reply, created_at, updated_at')
+        .order('created_at', { ascending: false })
+        .limit(100),
+      getTestSiteIds(guard.admin),
+    ]);
 
     if (error) {
       if (isMissingRelationError(error)) {
@@ -34,19 +40,23 @@ export async function GET() {
       throw error;
     }
 
-    const siteIds = Array.from(new Set((data || []).map((r) => r.site_id)));
+    const realData = (data || []).filter((r) => !testSiteIds.has(r.site_id));
+    const siteIds = Array.from(new Set(realData.map((r) => r.site_id)));
     const { data: sites } = siteIds.length > 0
       ? await supabaseAdmin.from('forums').select('id, slug, name').in('id', siteIds)
       : { data: [] };
     const siteMap = new Map((sites || []).map((s) => [s.id as string, { slug: s.slug as string, name: s.name as string }]));
 
-    const requests = (data || []).map((r) => ({
+    const requests = realData.map((r) => ({
       ...r,
       site_name: siteMap.get(r.site_id)?.name || 'Store',
       site_slug: siteMap.get(r.site_id)?.slug || '',
     }));
 
-    return NextResponse.json({ requests });
+    return NextResponse.json(
+      { requests },
+      { headers: { 'Cache-Control': 'private, max-age=10, stale-while-revalidate=30' } }
+    );
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Failed to load support inbox' }, { status: 500 });
   }
@@ -54,8 +64,9 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    if (!(await isPlatformAdmin())) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const guard = await requireAdmin();
+    if (!guard.ok) {
+      return NextResponse.json({ error: guard.error }, { status: guard.status });
     }
 
     const raw = await request.json().catch(() => null);

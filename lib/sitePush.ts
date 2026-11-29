@@ -73,7 +73,8 @@ export async function sendSitePush(
     await Promise.all(
       (subs || []).map(async (s) => {
         try {
-          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, message);
+          // High urgency + a 24h lifetime so Android/iOS wake a sleeping phone and still deliver after it was offline.
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, message, { TTL: 86400, urgency: 'high' });
         } catch (err) {
           const status = (err as { statusCode?: number }).statusCode;
           if (status === 404 || status === 410) {

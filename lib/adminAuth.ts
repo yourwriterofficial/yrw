@@ -5,6 +5,22 @@ export type AdminGuardResult =
   | { ok: true; userId: string; email: string; admin: SupabaseClient }
   | { ok: false; status: number; error: string };
 
+let cachedAdmin: SupabaseClient | null = null;
+function getAdminClient(): SupabaseClient {
+  if (!cachedAdmin) {
+    cachedAdmin = createServiceClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!,
+      { auth: { autoRefreshToken: false, persistSession: false } }
+    );
+  }
+  return cachedAdmin;
+}
+
+// Cache positive is_admin checks briefly to avoid a redundant profiles query on every parallel tab request.
+const adminCache = new Map<string, number>();
+const ADMIN_CACHE_TTL_MS = 60_000;
+
 /**
  * Verifies the caller is the platform admin. Use at the top of every
  * /api/admin/* route — middleware does NOT auth-gate /api/*, so each route is
@@ -15,25 +31,48 @@ export type AdminGuardResult =
  */
 export async function requireAdmin(): Promise<AdminGuardResult> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { ok: false, status: 401, error: 'Unauthorized' };
 
-  const admin = createServiceClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!
-  );
+  let userId = '';
+  let email = '';
+
+  // Verify the JWT locally via cached JWKS when available (~8ms vs ~500ms network round-trip).
+  if (typeof supabase.auth.getClaims === 'function') {
+    const { data: claimsData } = await supabase.auth.getClaims();
+    const claims = claimsData?.claims as { sub?: string; email?: string } | undefined;
+    if (claims?.sub) {
+      userId = claims.sub;
+      email = claims.email || '';
+    }
+  }
+
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { ok: false, status: 401, error: 'Unauthorized' };
+    userId = user.id;
+    email = user.email || '';
+  }
+
+  const admin = getAdminClient();
+  const adminEmail = (process.env.ADMIN_EMAIL || 'yourwriterofficial@gmail.com').toLowerCase();
+  if (email.toLowerCase() === adminEmail) {
+    return { ok: true, userId, email, admin };
+  }
+
+  const cachedUntil = adminCache.get(userId);
+  if (cachedUntil && cachedUntil > Date.now()) {
+    return { ok: true, userId, email, admin };
+  }
 
   const { data: profile } = await admin
     .from('profiles')
     .select('is_admin')
-    .eq('id', user.id)
+    .eq('id', userId)
     .single();
 
-  const adminEmail = (process.env.ADMIN_EMAIL || 'yourwriterofficial@gmail.com').toLowerCase();
-  const isAdmin = profile?.is_admin === true || user.email?.toLowerCase() === adminEmail;
-  if (!isAdmin) return { ok: false, status: 403, error: 'Forbidden' };
+  if (profile?.is_admin !== true) return { ok: false, status: 403, error: 'Forbidden' };
+  adminCache.set(userId, Date.now() + ADMIN_CACHE_TTL_MS);
 
-  return { ok: true, userId: user.id, email: user.email || '', admin };
+  return { ok: true, userId, email, admin };
 }
 
 /**

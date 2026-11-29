@@ -87,6 +87,7 @@ async function sendOne(sub: { endpoint: string; p256dh: string; auth: string }, 
       'Crypto-Key':    `p256ecdsa=${VAPID_PUBLIC_KEY}`,
       'Content-Encoding': 'aes128gcm',
       'TTL': '86400',
+      'Urgency': 'high',
     },
     body,
   });
