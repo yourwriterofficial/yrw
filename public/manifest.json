@@ -1,11 +1,11 @@
 {
   "name": "YourResearchWriter",
   "short_name": "YRW",
-  "description": "Premium Academic & Professional Writing Agency",
+  "description": "Research, writing and software by YRW Innovative Systems",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#050505",
-  "theme_color": "#050505",
+  "background_color": "#f5f0e6",
+  "theme_color": "#f5f0e6",
   "orientation": "portrait",
   "icons": [
     {

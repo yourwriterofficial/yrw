@@ -12,7 +12,7 @@ export default function PrivacyPage() {
     <LegalPage
       title="Privacy Policy"
       updated="10 December 2026"
-      intro="This site is a portfolio. It has no visitor accounts and takes no online payments. This page explains the little personal information we do handle."
+      intro="This site is the portfolio of YRW Innovative Systems, trading as YourResearchWriter. It has no visitor accounts and takes no online payments. This page explains the little personal information we do handle."
     >
       <section>
         <h2>What we collect</h2>

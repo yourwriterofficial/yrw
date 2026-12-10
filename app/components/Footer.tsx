@@ -7,9 +7,9 @@ export default function Footer() {
       <div className="max-w-[1100px] mx-auto px-[var(--page-gutter)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-10">
           <div>
-            <div className="font-bold tracking-tight">ResearchWriter</div>
+            <div className="serif text-xl font-semibold">YourResearchWriter</div>
             <p className="text-xs text-secondary mt-2 max-w-xs leading-relaxed">
-              Research, writing and software for clients across Nigeria and beyond.
+              Research, writing and software by YRW Innovative Systems, for clients across Nigeria and beyond.
             </p>
           </div>
           <div className="text-sm text-secondary space-y-1">
@@ -18,7 +18,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="py-6 border-t border-theme flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-secondary">
-          <p>© {new Date().getFullYear()} ResearchWriter. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} YRW Innovative Systems. YourResearchWriter is our trading name. All rights reserved.</p>
           <div className="flex gap-5">
             <Link href="/privacy" className="hover:text-primary">Privacy</Link>
             <Link href="/terms" className="hover:text-primary">Terms</Link>

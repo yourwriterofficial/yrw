@@ -26,7 +26,7 @@ export default function InvoicesListPage() {
     if (error) {
       showToast(`Failed to load invoices: ${error.message}`, 'error');
     } else {
-      setInvoices(data || []);
+      setInvoices((data || []).filter((i) => !i.invoice_number.startsWith('RCT-')));
     }
     setLoading(false);
   };

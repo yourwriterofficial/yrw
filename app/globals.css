@@ -584,3 +584,23 @@ img, svg, video { max-width: 100%; }
   radial-gradient(40% 40% at 0% 30%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
 .work-card { transition: border-color .25s ease, transform .25s ease, background .25s ease; }
 .work-card:hover { border-color: var(--accent); transform: translateY(-2px); background: var(--bg-hover); }
+
+/* Portfolio: warm paper theme, used only by the public home page */
+.paper {
+  --bg-primary: #f5f0e6; --bg-secondary: #ece5d6; --bg-card: #fbf8f1; --bg-hover: rgba(20,17,15,.05);
+  --border: #d9d0bd; --border-strong: #bfb39a;
+  --text-primary: #17130f; --text-secondary: #5f574a;
+  --accent: #0f4a3a; --accent-hover: #0b3a2d; --accent-foreground: #f5f0e6;
+  --bg-input: #fffdf8; --danger: #b42318; --success: #0f6b4f;
+  --bg-elevated: #fffdf8; --text-tertiary: #7a7160; --text-muted: #a39a86;
+  --surface-4: #efe8d8; --surface-5: #fffdf8;
+  --success-bg: rgba(15,107,79,.10); --warning: #a15c07; --warning-bg: rgba(161,92,7,.12); --danger-bg: rgba(180,35,24,.10);
+  --skeleton-base: #e6dfcd; --skeleton-shine: #f1ebdc;
+  --elevation-1: 0 1px 2px rgba(60,45,20,.10); --elevation-2: 0 4px 12px rgba(60,45,20,.12); --elevation-3: 0 14px 32px rgba(60,45,20,.18);
+  background: var(--bg-primary); color: var(--text-primary);
+}
+.serif { font-family: var(--font-fraunces), Georgia, serif; font-optical-sizing: auto; letter-spacing: -0.02em; }
+.paper-sheet { background: #fff; color: #1a1612; box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 18px 40px -18px rgba(40,30,10,.35); }
+.site-frame { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: #fff; box-shadow: 0 18px 40px -22px rgba(40,30,10,.4); transition: transform .3s ease, box-shadow .3s ease; }
+a:hover > .site-frame, .site-card:hover .site-frame { transform: translateY(-4px); box-shadow: 0 26px 50px -22px rgba(40,30,10,.5); }
+.dropcap::first-letter { font-family: var(--font-fraunces), Georgia, serif; float: left; font-size: 4.6rem; line-height: .82; padding: .35rem .6rem 0 0; color: var(--accent); font-weight: 600; }

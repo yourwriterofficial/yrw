@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { Save } from 'lucide-react';
-import NotificationPreferencesPanel from '@/app/components/ui/NotificationPreferencesPanel';
 import PageHeader from '@/app/components/ui/PageHeader';
 import Card from '@/app/components/ui/Card';
 import Button from '@/app/components/ui/Button';
@@ -21,14 +20,11 @@ interface InvoiceDefaults {
 const label = 'text-[10px] uppercase font-black tracking-widest text-secondary block mb-2';
 
 export default function SettingsPage() {
-  const [userId, setUserId] = useState<string | null>(null);
   const [defaults, setDefaults] = useState<InvoiceDefaults | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      setUserId(user?.id ?? null);
       const { data } = await supabase.from('invoice_defaults').select('*').eq('id', 1).maybeSingle();
       setDefaults(data || {});
     })();
@@ -92,13 +88,6 @@ export default function SettingsPage() {
             />
           </div>
           <Button onClick={save} loading={saving} loadingText="Saving…"><Save className="w-4 h-4 mr-2" /> Save defaults</Button>
-        </Card>
-      )}
-
-      {userId && (
-        <Card padding="lg" className="space-y-4">
-          <h2 className="text-sm font-bold uppercase tracking-widest text-secondary">Push alerts on this device</h2>
-          <NotificationPreferencesPanel userId={userId} />
         </Card>
       )}
     </div>

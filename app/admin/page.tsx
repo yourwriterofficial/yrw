@@ -37,7 +37,7 @@ export default function AdminDashboard() {
           .limit(200),
         fetch('/api/admin/inbox/threads?countsOnly=1').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
-      setInvoices((data as InvoiceRow[]) || []);
+      setInvoices(((data as InvoiceRow[]) || []).filter((i) => !i.invoice_number.startsWith('RCT-')));
       setUnread(Number(inbox?.counts?.unread) || 0);
       setLoading(false);
     })();
@@ -58,14 +58,15 @@ export default function AdminDashboard() {
   ];
 
   return (
-    <div className="p-6 md:p-10 max-w-5xl space-y-8">
+    <div className="p-5 md:p-10 max-w-5xl space-y-8">
       <PageHeader
-        title="Dashboard"
-        description="Invoices, receipts and mail."
+        title="Overview"
+        description="What is owed, what has been paid, and what needs a reply."
         actions={
-          <Link href="/admin/invoices/new">
-            <Button size="sm"><Plus className="w-4 h-4 mr-1.5" /> New invoice</Button>
-          </Link>
+          <div className="flex gap-2">
+            <Link href="/admin/receipts"><Button size="sm" variant="outline">New receipt</Button></Link>
+            <Link href="/admin/invoices/new"><Button size="sm"><Plus className="w-4 h-4 mr-1.5" /> New invoice</Button></Link>
+          </div>
         }
       />
 
@@ -80,7 +81,7 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid sm:grid-cols-3 gap-3">
-        <Link href="/admin/invoices" className="flex items-center gap-3 rounded-xl border border-theme p-4 hover:bg-hover transition-colors"><FileSpreadsheet className="w-5 h-5 text-accent" /> <span className="text-sm font-semibold">Invoices & receipts</span></Link>
+        <Link href="/admin/invoices" className="flex items-center gap-3 rounded-xl border border-theme p-4 hover:bg-hover transition-colors"><FileSpreadsheet className="w-5 h-5 text-accent" /> <span className="text-sm font-semibold">Invoices</span></Link>
         <Link href="/admin/inbox" className="flex items-center gap-3 rounded-xl border border-theme p-4 hover:bg-hover transition-colors"><Mail className="w-5 h-5 text-accent" /> <span className="text-sm font-semibold">Inbox</span></Link>
         <Link href="/admin/email" className="flex items-center gap-3 rounded-xl border border-theme p-4 hover:bg-hover transition-colors"><Send className="w-5 h-5 text-accent" /> <span className="text-sm font-semibold">Send email</span></Link>
       </div>

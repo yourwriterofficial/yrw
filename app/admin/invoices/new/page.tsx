@@ -8,13 +8,13 @@ import LoadingScreen from '@/app/components/ui/LoadingScreen';
 import { showToast } from '@/app/components/ui/Toast';
 import PageHeader from '@/app/components/ui/PageHeader';
 import Link from 'next/link';
+import { INVOICE_PRESETS } from '@/lib/invoicePresets';
 
 export default function NewInvoicePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [selectedOrderId, setSelectedOrderId] = useState<string>('');
+  const [presetId, setPresetId] = useState('');
 
   // Form states
   const [invoiceNumber, setInvoiceNumber] = useState('');
@@ -26,7 +26,7 @@ export default function NewInvoicePage() {
   
   const [projectTitle, setProjectTitle] = useState('');
   const [projectDescription, setProjectDescription] = useState('');
-  const [totalAmount, setTotalAmount] = useState<number>(1000000);
+  const [totalAmount, setTotalAmount] = useState<number>(0);
   const [currency, setCurrency] = useState('₦');
 
   // Dynamic deliverables
@@ -88,12 +88,10 @@ export default function NewInvoicePage() {
 
   useEffect(() => {
     const fetchOrders = async () => {
-      const { data, error } = await supabase
-        .from('orders')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (data) setOrders(data);
-      setInvoiceNumber(Math.floor(100 + Math.random() * 900).toString()); // random 3 digit number
+      // Invoice links are public, so the number must be impossible to guess: 10 random characters, no look-alikes.
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const bytes = crypto.getRandomValues(new Uint8Array(10));
+      setInvoiceNumber('YRW-' + Array.from(bytes, (b) => alphabet[b % alphabet.length]).join(''));
 
       // Prefill bank / terms / signature from admin-configured invoice defaults
       const { data: defaults } = await supabase.from('invoice_defaults').select('*').eq('id', 1).maybeSingle();
@@ -113,29 +111,17 @@ export default function NewInvoicePage() {
     fetchOrders();
   }, []);
 
-  const handlePrefillOrder = (orderId: string) => {
-    setSelectedOrderId(orderId);
-    if (!orderId) return;
-
-    const order = orders.find(o => o.order_id === orderId);
-    if (order) {
-      setClientName(order.legal_name || order.guest_name || '');
-      setEmail(order.email || order.guest_email || '');
-      setPhone(order.client_phone || order.guest_whatsapp || '');
-      setCompanyName(order.client_company || '');
-      setAddress(order.client_address || '');
-      setProjectTitle(order.topic || '');
-      setTotalAmount(order.financial_quote || 0);
-
-      // If order already has custom milestones, prefill them
-      if (order.payment_milestones && Array.isArray(order.payment_milestones) && order.payment_milestones.length > 0) {
-        setMilestones(order.payment_milestones.map((m: any) => ({
-          name: m.name,
-          percentage: m.percentage,
-          trigger: m.trigger || ''
-        })));
-      }
-    }
+  const applyPreset = (id: string) => {
+    setPresetId(id);
+    const p = INVOICE_PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    if (p.title) setProjectTitle(p.title);
+    setDeliverables(JSON.parse(JSON.stringify(p.deliverables)));
+    setAdditionalServices([...p.additional]);
+    setExclusions([...p.exclusions]);
+    setTimeline(JSON.parse(JSON.stringify(p.timeline)));
+    setMilestones(JSON.parse(JSON.stringify(p.milestones)));
+    setTerms([...p.terms]);
   };
 
   // Deliverables helpers
@@ -264,20 +250,6 @@ export default function NewInvoicePage() {
       setSaving(false);
     } else {
       showToast('Invoice created successfully!', 'success');
-      // If we linked an existing order, update its milestones
-      if (selectedOrderId) {
-        await supabase
-          .from('orders')
-          .update({
-            client_company: companyName || null,
-            client_address: address || null,
-            client_phone: phone || null,
-            payment_structure_type: 'CUSTOM',
-            payment_milestones: compiledMilestones,
-            financial_quote: totalAmount
-          })
-          .eq('order_id', selectedOrderId);
-      }
       setTimeout(() => {
         router.push('/admin/invoices');
       }, 1000);
@@ -289,45 +261,40 @@ export default function NewInvoicePage() {
   return (
     <div className="p-6 md:p-10 space-y-10 max-w-5xl">
       <PageHeader
-        title="Generate Invoice Contract"
-        description="Create a dynamic milestone-based invoice contract matching premium styling rules."
+        title="New invoice"
+        description="Pick the kind of work, adjust the details, and send."
         breadcrumb="Admin / Invoices / New"
         icon={<lucide.FileText className="w-8 h-8 text-accent" />}
       />
 
-      <div className="space-y-8 bg-secondary border border-theme rounded-[32px] p-6 md:p-10">
+      <div className="space-y-8 bg-[var(--bg-card)] border border-theme rounded-3xl p-6 md:p-10">
         
-        {/* Step 1: Link Order */}
+        {/* Step 1: Type of work */}
         <div>
           <h2 className="text-sm font-black uppercase tracking-widest text-accent mb-4 border-b border-theme pb-2">
-            1. Prefill From Existing Order (Optional)
+            1. What are you billing for?
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="text-[10px] text-secondary uppercase font-bold ml-1 block mb-2">Select Order</label>
-              <select
-                className="w-full bg-primary border border-theme rounded-xl p-4 font-bold outline-none focus:border-accent text-primary"
-                value={selectedOrderId}
-                onChange={e => handlePrefillOrder(e.target.value)}
+          <div className="flex flex-wrap gap-2">
+            {INVOICE_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => applyPreset(p.id)}
+                className={`px-4 py-2 rounded-full border text-sm font-medium transition-colors ${presetId === p.id ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent' : 'border-theme hover:bg-hover'}`}
               >
-                <option value="">-- No Order Selected (Manual Prefill) --</option>
-                {orders.map(o => (
-                  <option key={o.id} value={o.order_id}>
-                    {o.order_id} — {o.legal_name || o.guest_name} ({o.topic})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-[10px] text-secondary uppercase font-bold ml-1 block mb-2">Invoice Number</label>
-              <input
-                type="text"
-                placeholder="233"
-                className="w-full bg-primary border border-theme rounded-xl p-4 font-bold outline-none focus:border-accent text-primary font-mono text-lg"
-                value={invoiceNumber}
-                onChange={e => setInvoiceNumber(e.target.value)}
-              />
-            </div>
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-secondary mt-3">Fills in the scope, schedule and payment split. Everything stays editable.</p>
+          <div className="mt-6 max-w-sm">
+            <label className="text-[10px] text-secondary uppercase font-bold ml-1 block mb-2">Invoice number</label>
+            <input
+              type="text"
+              className="w-full bg-primary border border-theme rounded-xl p-4 font-bold outline-none focus:border-accent text-primary font-mono text-lg"
+              value={invoiceNumber}
+              onChange={e => setInvoiceNumber(e.target.value)}
+            />
           </div>
         </div>
 

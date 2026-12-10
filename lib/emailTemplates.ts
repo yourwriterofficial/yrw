@@ -1,44 +1,9 @@
 // lib/emailTemplates.ts
 
-import { milestonesFromOrder } from './invoices';
-
-export type OrderEmailData = {
-  order_id: string;
-  legal_name: string;
-  email: string;
-  topic: string;
-  financial_quote: number;
-  service_tier?: string;
-  deadline?: string;
-  word_count?: number;
-  reference_style?: string;
-  font_specification?: string;
-  payment_milestones?: Array<{ name: string; percentage: number; amount?: number }> | null;
-  sixty_percent_paid?: boolean | null;
-  forty_percent_paid?: boolean | null;
-};
-
 const SITE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://yourresearchwriter.com.ng';
 
 const formatNaira = (amount: number) =>
   `₦${amount.toLocaleString('en-NG')}`;
-
-// Rendered as a table, not flexbox — Outlook and most mail clients ignore
-// `display:flex`, which collapsed the label/amount onto separate lines.
-const milestoneBreakdownHtml = (order: OrderEmailData) => {
-  const milestones = milestonesFromOrder(order);
-  const rows = milestones
-    .map((m: { name: string; percentage: number; amount: number }, i: number) => {
-      const border = i > 0 ? 'border-top: 1px solid #e4e4e7;' : '';
-      return `
-          <tr>
-            <td style="padding: 9px 0; ${border} font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #71717a; font-weight: 700;">${i === 0 ? `Initial Deposit (${m.name})` : m.name}</td>
-            <td align="right" style="padding: 9px 0; ${border} font-size: 14px; color: #059669; font-weight: 800; white-space: nowrap;">${formatNaira(m.amount)} (${m.percentage}%)</td>
-          </tr>`;
-    })
-    .join('');
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>`;
-};
 
 // High-End Professional Base HTML Template
 // Table-based layout with explicit widths/bgcolor attributes so it degrades
@@ -64,7 +29,7 @@ const baseLayout = (content: string, brand?: 'developa' | 'yourresearchwriter') 
     : `<a href="${SITE_URL}" class="logo">YourResearch<span>Writer</span></a>`;
   const footerText = isDev
     ? `© ${new Date().getFullYear()} Developa (developa.me). Full-Stack Software Engineering &amp; Marketplace.<br>Direct Support: <a href="https://wa.me/2348121443666">WhatsApp Dev Lead</a>`
-    : `© ${new Date().getFullYear()} YourResearchWriter. Plagiarism-Free Academic &amp; Professional Writing.<br>Direct Support: <a href="https://wa.me/2348121443666">WhatsApp Customer Desk</a>`;
+    : `© ${new Date().getFullYear()} YRW Innovative Systems (YourResearchWriter). Plagiarism-Free Academic &amp; Professional Writing.<br>Direct Support: <a href="https://wa.me/2348121443666">WhatsApp Customer Desk</a>`;
 
   return `
 <!DOCTYPE html>
@@ -261,202 +226,12 @@ export const ctaButton = (text: string, url: string) => `
 
 export const emailTemplates = {
   // Client: Order confirmation (immediately after submission)
-  clientOrderConfirmation: (order: OrderEmailData) => ({
-    subject: `✅ Order Received: ${order.order_id}`,
+  invoiceIssued: (data: { legal_name: string; invoice_number: string; total_amount: number; invoice_url: string; project_title?: string; is_receipt?: boolean }) => ({
+    subject: `${data.is_receipt ? 'Receipt' : 'Invoice'} ${data.invoice_number} from YRW Innovative Systems`,
     html: baseLayout(`
-      <h1>Order Confirmation</h1>
-      <p>Hello <strong>${order.legal_name}</strong>,</p>
-      <p>We have securely logged your research project submission. Our academic specialists are reviewing your requirements and preparing your brief.</p>
-      <div class="card">
-        <div class="card-label">Order Reference</div>
-        <div class="order-id">${order.order_id}</div>
-        <div class="divider"></div>
-        <div class="card-label">Project Title</div>
-        <p style="color: #18181b; font-weight: 700; margin-top: 4px; margin-bottom: 12px;">${order.topic}</p>
-        <div class="card-label">Project Quote</div>
-        <div class="price-tag">${formatNaira(order.financial_quote)}</div>
-        <div class="divider"></div>
-        ${milestoneBreakdownHtml(order)}
-      </div>
-      ${ctaButton('Access Client Vault & Track', `${SITE_URL}/dashboard/client`)}
-    `),
-  }),
-
-  // Admin: New order notification
-  adminNewOrder: (order: OrderEmailData) => ({
-    subject: `🔔 NEW ORDER: ${order.order_id}`,
-    html: baseLayout(`
-      <h2>New Client Order Submitted</h2>
-      <div class="card">
-        <div class="card-label">Order ID</div>
-        <div class="order-id">${order.order_id}</div>
-        <div class="divider"></div>
-        <div class="card-label">Client</div>
-        <p style="color: #18181b; font-weight: 700; margin-bottom: 8px;">${order.legal_name} (${order.email})</p>
-        <div class="card-label">Topic</div>
-        <p style="color: #18181b; font-weight: 700; margin-bottom: 8px;">${order.topic}</p>
-        <div class="card-label">Total Value</div>
-        <div class="price-tag">${formatNaira(order.financial_quote)}</div>
-      </div>
-      ${ctaButton('Open Admin Control Panel', `${SITE_URL}/admin`)}
-    `),
-  }),
-
-  // Quote Sent (when admin sets status to "Quote Sent")
-  quoteSent: (order: OrderEmailData) => ({
-    subject: `📄 Your Quote is Ready – ${order.order_id}`,
-    html: baseLayout(`
-      <h1>Your Quote is Ready</h1>
-      <p>Dear ${order.legal_name},</p>
-      <p>We have reviewed your project brief and finalized the quote. Details are provided below:</p>
-      <div class="card">
-        <div class="card-label">Total Project Cost</div>
-        <div class="price-tag">${formatNaira(order.financial_quote)}</div>
-        <div class="divider"></div>
-        ${milestoneBreakdownHtml(order)}
-      </div>
-      ${ctaButton('Pay Deposit & Unlock', `${SITE_URL}/dashboard/client`)}
-    `),
-  }),
-
-  // Deposit Paid (60%) – triggered by webhook
-  depositPaid: (order: OrderEmailData) => ({
-    subject: `💳 Deposit Confirmed – Work Started (${order.order_id})`,
-    html: baseLayout(`
-      <h1>Payment Confirmed!</h1>
-      <p>Dear ${order.legal_name},</p>
-      <p>Your deposit has cleared successfully. Our academic specialists have initiated research and drafting for <strong>${order.topic}</strong>.</p>
-      <div class="card">
-        <div class="card-label">Order ID</div>
-        <div class="order-id">${order.order_id}</div>
-        <div class="divider"></div>
-        <div class="badge-status">Synthesis in progress</div>
-      </div>
-      ${ctaButton('Track Live Progress', `${SITE_URL}/dashboard/client`)}
-    `),
-  }),
-
-  // Work Submitted (when admin uploads draft)
-  workSubmitted: (order: OrderEmailData) => ({
-    subject: `📝 Draft Ready for Review – ${order.order_id}`,
-    html: baseLayout(`
-      <h1>Your Draft is Ready</h1>
-      <p>Hello ${order.legal_name},</p>
-      <p>The draft for your project has been uploaded to your secure client vault. Pay the remaining balance to download the full manuscript.</p>
-      <div class="card">
-        <div class="card-label">Remaining Balance</div>
-        <div class="price-tag">${formatNaira(order.financial_quote * 0.4)}</div>
-        <div class="badge-status">Awaiting Final Balance</div>
-      </div>
-      ${ctaButton('Pay Balance & Download', `${SITE_URL}/dashboard/client`)}
-    `),
-  }),
-
-  // Balance Paid (40%) – triggered by webhook
-  balancePaid: (order: OrderEmailData) => ({
-    subject: `🔓 Final Payment Cleared – Download Files (${order.order_id})`,
-    html: baseLayout(`
-      <h1>Order Unlocked!</h1>
-      <p>Dear ${order.legal_name},</p>
-      <p>Thank you for clearing your balance. Your final documents are unlocked in your client vault.</p>
-      <div class="card">
-        <div class="card-label">Order Reference</div>
-        <div class="order-id">${order.order_id}</div>
-        <div class="divider"></div>
-        <div class="badge-status">Fully Unlocked</div>
-      </div>
-      ${ctaButton('Download Full Files', `${SITE_URL}/dashboard/client`)}
-    `),
-  }),
-
-  // Order Completed (manual admin action)
-  orderCompleted: (order: OrderEmailData) => ({
-    subject: `🎉 Order ${order.order_id} Completed`,
-    html: baseLayout(`
-      <h1>Project Completed</h1>
-      <p>Dear ${order.legal_name},</p>
-      <p>We have finalized and completed order <strong>${order.order_id}</strong>. Thank you for choosing YourResearchWriter!</p>
-      <div class="card">
-        <div class="badge-status">Contract Fulfilled</div>
-      </div>
-      ${ctaButton('View Final Deliverables', `${SITE_URL}/dashboard/client`)}
-    `),
-  }),
-
-  // Admin Notifications
-  adminDepositPaid: (order: OrderEmailData) => ({
-    subject: `💳 ADMIN ALERT: Deposit Paid – ${order.order_id}`,
-    html: baseLayout(`
-      <h2>Deposit Confirmed</h2>
-      <p>Deposit cleared for order <strong>${order.order_id}</strong>.</p>
-      <div class="card">
-        <div class="card-label">Client</div>
-        <p style="color: #18181b; font-weight: 700;">${order.legal_name} (${order.email})</p>
-      </div>
-      ${ctaButton('Open Admin Dashboard', `${SITE_URL}/admin`)}
-    `),
-  }),
-
-  adminBalancePaid: (order: OrderEmailData) => ({
-    subject: `🔓 ADMIN ALERT: Balance Paid – ${order.order_id}`,
-    html: baseLayout(`
-      <h2>Final Balance Cleared</h2>
-      <p>Final payment cleared for order <strong>${order.order_id}</strong>.</p>
-      ${ctaButton('Open Admin Dashboard', `${SITE_URL}/admin`)}
-    `),
-  }),
-
-  adminWalletTopup: (data: { email: string; full_name: string; amount: number; reference: string }) => ({
-    subject: `💰 ADMIN ALERT: Wallet Funded – ₦${data.amount.toLocaleString('en-NG')}`,
-    html: baseLayout(`
-      <h2>Client Wallet Top-Up</h2>
-      <p>Client <strong>${data.full_name} (${data.email})</strong> added <strong>${formatNaira(data.amount)}</strong> to wallet (Ref: ${data.reference}).</p>
-    `),
-  }),
-
-  clientWalletTopup: (data: { full_name: string; amount: number; balance?: number; reference: string }) => ({
-    subject: `💰 Wallet Funded – ₦${data.amount.toLocaleString('en-NG')}`,
-    html: baseLayout(`
-      <h1>Wallet Funded Successfully</h1>
-      <p>Dear ${data.full_name},</p>
-      <p>Your wallet has been credited with <strong>${formatNaira(data.amount)}</strong>.</p>
-      ${ctaButton('View Wallet Balance', `${SITE_URL}/dashboard/client?tab=wallet`)}
-    `),
-  }),
-
-  milestonePaid: (order: OrderEmailData, milestone: { name: string; amount: number; percentage: number }, allPaid: boolean) => ({
-    subject: `💳 Payment Confirmed: ${milestone.name} – ${order.order_id}`,
-    html: baseLayout(`
-      <h1>Milestone Payment Received</h1>
-      <p>Dear ${order.legal_name}, payment for <strong>${milestone.name}</strong> (${formatNaira(milestone.amount)}) has cleared.</p>
-      ${ctaButton('View Order', `${SITE_URL}/dashboard/client`)}
-    `),
-  }),
-
-  milestoneDelivered: (order: OrderEmailData, milestone: { name: string; percentage: number }) => ({
-    subject: `📦 Milestone Delivered: ${milestone.name} – ${order.order_id}`,
-    html: baseLayout(`
-      <h1>Milestone Delivered</h1>
-      <p>Dear ${order.legal_name}, the team delivered <strong>${milestone.name}</strong> for ${order.topic}.</p>
-      ${ctaButton('Review Progress', `${SITE_URL}/dashboard/client`)}
-    `),
-  }),
-
-  vaultFileAdded: (order: OrderEmailData, fileName?: string) => ({
-    subject: `🔐 New File in Your Vault – ${order.order_id}`,
-    html: baseLayout(`
-      <h1>New Vault File Added</h1>
-      <p>A new deliverable ${fileName ? `(<strong>${fileName}</strong>)` : ''} has been added to your vault.</p>
-      ${ctaButton('Open Vault', `${SITE_URL}/dashboard/client?tab=vault`)}
-    `),
-  }),
-
-  invoiceIssued: (data: { legal_name: string; invoice_number: string; total_amount: number; invoice_url: string; project_title?: string }) => ({
-    subject: `🧾 Invoice ${data.invoice_number} from YourResearchWriter`,
-    html: baseLayout(`
-      <h1>Invoice Ready</h1>
-      <p>Dear ${data.legal_name}, invoice <strong>#${data.invoice_number}</strong> (${formatNaira(data.total_amount)}) is ready.</p>
-      ${ctaButton('Pay Invoice Online', data.invoice_url)}
+      <h1>${data.is_receipt ? 'Payment received, thank you' : 'Your invoice is ready'}</h1>
+      <p>Dear ${data.legal_name}, ${data.is_receipt ? `here is your receipt <strong>#${data.invoice_number}</strong>` : `invoice <strong>#${data.invoice_number}</strong>`} for ${formatNaira(data.total_amount)}${data.project_title ? ` (${data.project_title})` : ''}.</p>
+      ${ctaButton(data.is_receipt ? 'View receipt' : 'View invoice', data.invoice_url)}
     `),
   }),
 
@@ -470,64 +245,7 @@ export const emailTemplates = {
     `),
   }),
 
-  adSubmittedUser: (data: { title: string; position: string; amount: number }) => ({
-    subject: `📢 Ad Campaign Submitted – Pending Review`,
-    html: baseLayout(`
-      <h1>Ad Campaign Submitted</h1>
-      <p>Your advertisement campaign has been received and queued for review.</p>
-      <div class="card">
-        <div class="card-label">Campaign Title</div>
-        <p style="color: #18181b; font-weight: 700; margin-bottom: 8px;">${data.title}</p>
-        <div class="card-label">Placement Slot</div>
-        <p style="color: #059669; font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">${data.position}</p>
-        <div class="card-label">Total Amount</div>
-        <div class="price-tag">${formatNaira(data.amount)}</div>
-        <div class="badge-status">Awaiting Admin Verification</div>
-      </div>
-      ${ctaButton('Manage Your Campaigns', `${SITE_URL}/advertise`)}
-    `),
-  }),
 
-  adApprovedUser: (data: { title: string; position: string }) => ({
-    subject: `🚀 Ad Campaign Approved & Live!`,
-    html: baseLayout(`
-      <h1>Your Ad is Now Live!</h1>
-      <p>Great news! Your advertisement campaign has passed review and is now rendering live sitewide.</p>
-      <div class="card">
-        <div class="card-label">Campaign Title</div>
-        <p style="color: #18181b; font-weight: 700; margin-bottom: 8px;">${data.title}</p>
-        <div class="card-label">Placement Slot</div>
-        <p style="color: #059669; font-weight: 700; text-transform: uppercase; margin-bottom: 12px;">${data.position}</p>
-        <div class="badge-status">Active & Live</div>
-      </div>
-      ${ctaButton('View Live Campaign Stats', `${SITE_URL}/advertise`)}
-    `),
-  }),
-
-  adRejectedUser: (data: { title: string; reason: string }) => ({
-    subject: `❌ Update Regarding Your Ad Campaign`,
-    html: baseLayout(`
-      <h1>Ad Campaign Review Status</h1>
-      <p>Your advertisement submission was declined during our quality review.</p>
-      <div class="card">
-        <div class="card-label">Campaign Title</div>
-        <p style="color: #18181b; font-weight: 700; margin-bottom: 8px;">${data.title}</p>
-        <div class="card-label">Rejection Reason</div>
-        <p style="color: #dc2626; font-weight: 700; margin-top: 4px;">${data.reason}</p>
-      </div>
-      ${ctaButton('Return to Ad Portal', `${SITE_URL}/advertise`)}
-    `),
-  }),
-
-  genericMessage: (data: { name?: string; title: string; body: string; ctaText?: string; ctaUrl?: string }) => ({
-    subject: data.title,
-    html: baseLayout(`
-      <h1>${data.title}</h1>
-      ${data.name ? `<p>Hello <strong>${data.name}</strong>,</p>` : ''}
-      <div style="margin: 16px 0;">${data.body}</div>
-      ${data.ctaText && data.ctaUrl ? ctaButton(data.ctaText, data.ctaUrl) : ''}
-    `),
-  }),
 };
 
 /** A site's own look for mail to its customers: name, link, accent colour and logo. */

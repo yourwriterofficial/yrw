@@ -12,7 +12,7 @@ export default function TermsPage() {
     <LegalPage
       title="Terms of Service"
       updated="10 December 2026"
-      intro="These terms apply to work agreed with YourResearchWriter. The scope, price and timeline of each project are confirmed in writing and on the invoice before work begins."
+      intro="These terms apply to work agreed with YRW Innovative Systems, trading as YourResearchWriter. The scope, price and timeline of each project are confirmed in writing and on the invoice before work begins."
     >
       <section>
         <h2>Quotes and invoices</h2>

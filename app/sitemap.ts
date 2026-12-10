@@ -4,7 +4,7 @@ import { siteUrl } from '@/lib/siteUrl';
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = siteUrl();
   const now = new Date();
-  return ['', '/privacy', '/terms'].map((path) => ({
+  return ['', '/work', '/privacy', '/terms'].map((path) => ({
     url: `${base}${path}`,
     lastModified: now,
     changeFrequency: path === '' ? 'monthly' : 'yearly',

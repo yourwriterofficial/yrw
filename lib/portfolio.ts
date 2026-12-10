@@ -35,7 +35,7 @@ export const SERVICES = [
 
 export const FACTS = [
   { value: '5', label: 'Disciplines under one roof' },
-  { value: '24h', label: 'Typical time to a quote' },
+  { value: '5 min', label: 'Typical time to a reply' },
   { value: '100%', label: 'Original, checked work' },
   { value: '1:1', label: 'Direct contact, start to finish' },
 ];
@@ -75,7 +75,7 @@ export const WORK = [
 
 export const PROCESS = [
   { title: 'Brief', text: 'Share what you need and when. A short message is enough to start.' },
-  { title: 'Scope and quote', text: 'You receive a clear scope, price and timeline before any work begins.' },
+  { title: 'Scope and quote', text: 'A reply within minutes, then a clear scope, price and timeline before any work begins.' },
   { title: 'Work in milestones', text: 'Progress is delivered in stages so you can review and give feedback early.' },
   { title: 'Handover', text: 'Final files are delivered with an invoice and a receipt for your records.' },
 ];
@@ -85,4 +85,47 @@ export const PRINCIPLES = [
   { title: 'Original work', text: 'Everything is written from scratch and checked before delivery.' },
   { title: 'Clear pricing', text: 'Fixed quotes agreed up front, with no hidden extras.' },
   { title: 'Direct contact', text: 'You deal with the person doing the work, not a call centre.' },
+];
+
+export const SITES = [
+  {
+    name: 'SchoolProjects',
+    url: 'https://schoolproject.store',
+    image: '/work/schoolprojects.jpg',
+    kind: 'Marketplace',
+    text: 'A searchable library of 100,000+ academic project topics with secure checkout, order tracking and fast delivery.',
+    tags: ['Next.js', 'Payments', 'Search'],
+  },
+  {
+    name: 'StealthWriterPro',
+    url: 'https://stealthwriterpro.site',
+    image: '/work/stealthwriterpro.jpg',
+    kind: 'Writing tool',
+    text: 'Rewrites stiff academic drafts in a natural voice while keeping citations, figures and meaning exactly as written.',
+    tags: ['Text processing', 'Subscriptions', 'Accounts'],
+  },
+  {
+    name: 'ProsePen',
+    url: 'https://prosepen.com.ng',
+    image: '/work/prosepen.jpg',
+    kind: 'Academic suite',
+    text: 'A word processor for theses that matches citations to the reference list and recalculates statistics and tables.',
+    tags: ['Editor', '14 reference styles', 'Pay in Naira'],
+  },
+  {
+    name: 'Nairaguide',
+    url: 'https://nairaguide.com',
+    image: '/work/nairaguide.jpg',
+    kind: 'Community',
+    text: 'A news and discussion forum for Nigeria, with boards, trending topics and live reactions.',
+    tags: ['Forum', 'Realtime', 'Moderation'],
+  },
+];
+
+export const FAQ = [
+  { q: 'How fast will I hear back?', a: 'Usually within 5 minutes of your message. A full written quote follows as soon as I have seen your brief and deadline.' },
+  { q: 'How do I pay?', a: 'By bank transfer, using the details on your invoice. You get a receipt as soon as payment is confirmed. There are no online accounts or card forms.' },
+  { q: 'Is my work kept private?', a: 'Yes. Briefs, drafts and files are confidential and never published or shared.' },
+  { q: 'What if I need changes?', a: 'Reasonable revisions within the agreed scope are included. Anything outside it is quoted separately before work starts.' },
+  { q: 'Who owns the final work?', a: 'You do. Ownership passes to you on full payment, and for software you receive the full source code.' },
 ];
