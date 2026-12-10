@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, type ComponentType } from 'react';
 import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@supabase/ssr';
-import * as lucide from 'lucide-react';
+import { Bell, BellOff, Package, Wallet, FolderCheck, MessageCircle, Megaphone, Info } from 'lucide-react';
 import { showToast } from './Toast';
 
 const supabase = createBrowserClient(
@@ -22,13 +22,13 @@ interface Notification {
   link?: string | null;
 }
 
-const TYPE_ICON: Record<string, keyof typeof lucide> = {
-  order_update: 'Package',
-  payment: 'Wallet',
-  vault_delivery: 'FolderCheck',
-  admin_message: 'MessageCircle',
-  promotion: 'Megaphone',
-  system: 'Info',
+const TYPE_ICON: Record<string, ComponentType<{ className?: string }>> = {
+  order_update: Package,
+  payment: Wallet,
+  vault_delivery: FolderCheck,
+  admin_message: MessageCircle,
+  promotion: Megaphone,
+  system: Info,
 };
 
 const TYPE_COLOR: Record<string, string> = {
@@ -173,7 +173,7 @@ export default function NotificationBell({ isAdmin, userEmail, userId }: { isAdm
         className="relative p-2.5 bg-secondary hover:bg-white/5 border border-theme rounded-xl text-primary transition flex items-center justify-center cursor-pointer"
         aria-label="View notifications"
       >
-        <lucide.Bell className={`w-5 h-5 ${unreadCount > 0 ? 'animate-[swing_2s_infinite_ease-in-out]' : ''}`} />
+        <Bell className={`w-5 h-5 ${unreadCount > 0 ? 'animate-[swing_2s_infinite_ease-in-out]' : ''}`} />
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[11px] font-semibold rounded-full flex items-center justify-center animate-pulse border border-primary">
             {unreadCount > 9 ? '9+' : unreadCount}
@@ -209,13 +209,13 @@ export default function NotificationBell({ isAdmin, userEmail, userId }: { isAdm
           <div className="max-h-[380px] overflow-y-auto divide-y divide-theme">
             {notifications.length === 0 ? (
               <div className="p-8 text-center text-secondary text-xs">
-                <lucide.BellOff className="w-8 h-8 mx-auto mb-2 text-tertiary" />
+                <BellOff className="w-8 h-8 mx-auto mb-2 text-tertiary" />
                 <p>No notifications yet</p>
               </div>
             ) : (
               notifications.map(n => {
                 const unread = n.status !== 'read';
-                const IconComp = lucide[TYPE_ICON[n.type || 'system'] || 'Info'] as lucide.LucideIcon;
+                const IconComp = TYPE_ICON[n.type || 'system'] || Info;
                 const typeColor = TYPE_COLOR[n.type || 'system'] || TYPE_COLOR.system;
                 const hasDestination = !!(n.link || n.order_id);
                 const expanded = expandedId === n.id;

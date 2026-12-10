@@ -1,11 +1,17 @@
 import { Resend } from 'resend';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// Use Secret / Service Role key for backend logging bypassing RLS
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!
-);
+let _supabase: SupabaseClient | null = null;
+// Use Secret / Service Role key lazily for backend logging bypassing RLS
+function getLogClient(): SupabaseClient {
+  if (!_supabase) {
+    _supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!
+    );
+  }
+  return _supabase;
+}
 
 export interface SystemEmailAttachment {
   filename: string;
@@ -267,7 +273,7 @@ export async function sendSystemEmail(params: SendSystemEmailParams) {
     console.error('[sendSystemEmail Total Failure]', finalErr);
     // Log failure to DB before throwing
     try {
-      await supabase.from('email_logs').insert({
+      await getLogClient().from('email_logs').insert({
         recipient: to,
         subject,
         status: 'failed',
@@ -285,7 +291,7 @@ export async function sendSystemEmail(params: SendSystemEmailParams) {
     let dbOrderId: string | null = null;
     if (orderId) {
       const oidStr = String(orderId).trim();
-      const { data: orderData } = await supabase
+      const { data: orderData } = await getLogClient()
         .from('orders')
         .select('order_id')
         .eq('order_id', oidStr)
@@ -293,7 +299,7 @@ export async function sendSystemEmail(params: SendSystemEmailParams) {
       dbOrderId = orderData?.order_id ?? null;
     }
 
-    const { error: logError } = await supabase.from('email_logs').insert({
+    const { error: logError } = await getLogClient().from('email_logs').insert({
       order_id: dbOrderId,
       recipient: to,
       subject,

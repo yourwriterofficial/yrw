@@ -1,4 +1,4 @@
-import { supabaseAdmin, isMissingRelationError } from '@/lib/forumServer';
+import { supabaseAdmin, isMissingRelationError } from '@/lib/supabaseAdmin';
 
 /**
  * What the platform (the admin) has decided about a site or an account: active, restricted, suspended or

@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import { isMissingRelationError, supabaseAdmin } from '@/lib/forumServer';
+import { isMissingRelationError, supabaseAdmin } from '@/lib/supabaseAdmin';
 import { sendSystemEmail } from '@/lib/emailService';
 import { emailShell } from '@/lib/emailTemplates';
 import { notifyAdmins } from '@/lib/notify';

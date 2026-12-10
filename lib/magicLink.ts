@@ -1,11 +1,7 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { type SupabaseClient } from '@supabase/supabase-js';
+import { supabaseAdmin as admin } from './supabaseAdmin';
 import { sendSystemEmail } from './emailService';
 import { emailTemplates } from './emailTemplates';
-
-const admin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!
-);
 
 const BASE = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
 

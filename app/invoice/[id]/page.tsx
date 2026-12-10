@@ -1,10 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
-import ManualPaymentModal from '@/app/components/ManualPaymentModal';
-import PaymentQR from '@/app/components/PaymentQR';
 
 interface Milestone {
   name: string;
@@ -42,30 +40,14 @@ interface Invoice {
 const naira = (n: number) => '₦' + Math.round(n || 0).toLocaleString('en-NG');
 const dateOf = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
-function looksLikeSoftware(inv: Invoice | null, brandParam: string | null) {
-  if (brandParam === 'developa') return true;
-  if (!inv) return false;
-  const t = `${inv.project_title || ''} ${inv.company_name || ''}`.toLowerCase();
-  return inv.invoice_number?.startsWith('DEV') || /software|script|developa|full stack|mobile app|\bapi\b/.test(t) || (inv.timeline?.length ?? 0) > 0;
-}
-
 export default function InvoicePage() {
   const { id: invoiceNumber } = useParams<{ id: string }>();
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   const [loading, setLoading] = useState(true);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [contactEmail, setContactEmail] = useState('yourwriterofficial@gmail.com');
-  const [origin, setOrigin] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [manualModal, setManualModal] = useState<{ isOpen: boolean; reference: string; amount: number; bankDetails: any; milestoneIndex?: number }>({
-    isOpen: false, reference: '', amount: 0, bankDetails: null,
-  });
-
-  useEffect(() => { setOrigin(window.location.origin); }, []);
 
   useEffect(() => {
     if (!invoiceNumber) return;
@@ -85,34 +67,6 @@ export default function InvoicePage() {
     })();
   }, [invoiceNumber]);
 
-  const payByTransfer = async (m: Milestone, index: number) => {
-    setBusy(`bank-${index}`);
-    setError('');
-    try {
-      const res = await fetch('/api/paystack/create-invoice', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderId: invoice!.invoice_number, amount: m.amount, email: invoice!.email, name: invoice!.client_name, type: `INDEX-${index}` }),
-      });
-      const data = await res.json();
-      if (res.ok && data.manual_transfer) {
-        setManualModal({ isOpen: true, reference: data.tx_ref, amount: data.amount, bankDetails: data.bankDetails, milestoneIndex: index });
-      } else if (res.ok && data.paid_via_wallet) {
-        window.location.reload();
-        return;
-      } else {
-        setError(data.error || 'Could not start the payment.');
-      }
-    } catch {
-      setError('Could not reach the payment service.');
-    }
-    setBusy(null);
-  };
-
-  const copyLink = async (link: string) => {
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
-  };
-
   if (loading) return <div className="min-h-screen bg-primary flex items-center justify-center text-secondary text-sm">Loading invoice…</div>;
 
   if (!invoice) {
@@ -125,15 +79,13 @@ export default function InvoicePage() {
     );
   }
 
-  const software = looksLikeSoftware(invoice, searchParams?.get('brand') ?? null);
-  const brand = software ? 'developa.me' : 'ResearchWriter';
+  const brand = 'ResearchWriter';
   const milestones = invoice.milestones || [];
   const allPaid = invoice.status === 'PAID' || (milestones.length > 0 && milestones.every((m) => m.paid));
   const nextUnpaid = milestones.findIndex((m) => !m.paid);
   const paidTotal = milestones.filter((m) => m.paid).reduce((s, m) => s + Number(m.amount), 0);
   const balance = Math.max(0, Number(invoice.total_amount) - paidTotal);
   const bank = invoice.payment_details;
-  const linkFor = (i: number) => `${origin}/pay/${encodeURIComponent(invoice.invoice_number)}?m=${i}`;
 
   const h = 'text-[11px] font-semibold uppercase tracking-wider text-neutral-500';
 
@@ -259,32 +211,6 @@ export default function InvoicePage() {
                     </div>
                   </div>
 
-                  {/* Payment link: on screen and on the printed copy */}
-                  {!m.paid && origin && (
-                    <div className="mt-3 flex gap-4 items-center rounded-md bg-neutral-50 border border-neutral-200 p-3">
-                      <PaymentQR value={linkFor(i)} size={84} />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold">Pay this step</p>
-                        <p className="text-xs text-neutral-600 mt-0.5">Scan the code or open the link to see the bank details and reference.</p>
-                        <p className="text-xs font-mono break-all mt-1.5" style={{ color: 'var(--accent)' }}>{linkFor(i)}</p>
-                        {isNext && (
-                          <div className="flex flex-wrap gap-2 mt-2.5 print:hidden">
-                            <button
-                              onClick={() => payByTransfer(m, i)}
-                              disabled={busy !== null}
-                              className="text-sm font-semibold rounded-md px-4 py-2 text-white disabled:opacity-60"
-                              style={{ background: 'var(--accent)' }}
-                            >
-                              {busy === `bank-${i}` ? 'Please wait…' : 'Pay by bank transfer'}
-                            </button>
-                            <button onClick={() => copyLink(linkFor(i))} className="text-sm text-neutral-600 hover:text-neutral-900 px-2">
-                              {copied ? 'Copied' : 'Copy link'}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -326,21 +252,6 @@ export default function InvoicePage() {
         )}
       </article>
 
-      {manualModal.isOpen && manualModal.bankDetails && (
-        <ManualPaymentModal
-          isOpen
-          onClose={() => setManualModal((p) => ({ ...p, isOpen: false }))}
-          reference={manualModal.reference}
-          amount={manualModal.amount}
-          bankDetails={manualModal.bankDetails}
-          orderId={invoice.invoice_number}
-          invoiceId={invoice.invoice_number}
-          milestoneIndex={manualModal.milestoneIndex}
-          paymentType="CUSTOM_INVOICE"
-          title={`Payment for invoice ${invoice.invoice_number}`}
-          onSuccess={() => alert('Transfer proof submitted. We will update this invoice once it is confirmed.')}
-        />
-      )}
     </div>
   );
 }

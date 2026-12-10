@@ -1,65 +1,29 @@
 import Link from 'next/link';
-
-const SERVICES = [
-  { href: '/#academic', label: 'Academic writing' },
-  { href: '/#statistics', label: 'Statistics & fieldwork' },
-  { href: '/#content', label: 'Content writing' },
-  { href: '/#resume', label: 'CVs & resumes' },
-  { href: '/create', label: 'Software (developa.me)' },
-];
+import { CONTACT } from '@/lib/portfolio';
 
 export default function Footer() {
   return (
-    <footer className="border-t border-theme pt-16 pb-safe bg-card">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12 pb-12 border-b border-theme">
-          <div className="space-y-4">
-            <Link href="/" className="text-lg font-bold tracking-tight flex items-center gap-2 select-none group">
-              <div className="w-8 h-8 bg-secondary border border-theme rounded-lg flex items-center justify-center text-primary font-black text-xs group-hover:border-accent transition-colors">
-                RW
-              </div>
-              <span className="text-primary font-bold">ResearchWriter</span>
-            </Link>
-            <p className="text-xs text-secondary leading-relaxed max-w-xs">
-              Academic writing, statistics and fieldwork, content writing, CVs and software, for clients across Nigeria.
+    <footer className="border-t border-theme pt-12 pb-safe bg-card">
+      <div className="max-w-[1100px] mx-auto px-[var(--page-gutter)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-10">
+          <div>
+            <div className="font-bold tracking-tight">ResearchWriter</div>
+            <p className="text-xs text-secondary mt-2 max-w-xs leading-relaxed">
+              Research, writing and software for clients across Nigeria and beyond.
             </p>
           </div>
-
-          <div>
-            <h5 className="text-[11px] font-bold text-primary mb-4 uppercase tracking-widest">Services</h5>
-            <ul className="space-y-3 text-xs font-medium">
-              {SERVICES.map((s) => (
-                <li key={s.href}>
-                  <Link href={s.href} className="text-secondary hover:text-primary transition-colors">
-                    {s.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h5 className="text-[11px] font-bold text-primary mb-4 uppercase tracking-widest">Marketplace</h5>
-            <ul className="space-y-3 text-xs font-medium">
-              <li><Link href="/projects" className="text-secondary hover:text-primary transition-colors">Ready-Made Projects</Link></li>
-              <li><Link href="/developer/shop" className="text-secondary hover:text-primary transition-colors">Script Shop</Link></li>
-              <li><Link href="/advertise" className="text-secondary hover:text-primary transition-colors">Advertise with us</Link></li>
-              <li><Link href="/#faq" className="text-secondary hover:text-primary transition-colors">Help Center</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <h5 className="text-[11px] font-bold text-primary mb-4 uppercase tracking-widest">Account</h5>
-            <ul className="space-y-3 text-xs font-medium">
-              <li><Link href="/login" className="text-secondary hover:text-primary transition-colors">Log in</Link></li>
-              <li><Link href="/register" className="text-secondary hover:text-primary transition-colors">Create account</Link></li>
-              <li><Link href="/dashboard/client" className="text-secondary hover:text-primary transition-colors">My dashboard</Link></li>
-            </ul>
+          <div className="text-sm text-secondary space-y-1">
+            <a href={`mailto:${CONTACT.email}`} className="block hover:text-primary">{CONTACT.email}</a>
+            <a href={CONTACT.whatsapp} className="block hover:text-primary" target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </div>
         </div>
-
-        <div className="py-6 flex flex-col sm:flex-row items-center justify-between text-xs text-secondary gap-4">
+        <div className="py-6 border-t border-theme flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-secondary">
           <p>© {new Date().getFullYear()} ResearchWriter. All rights reserved.</p>
+          <div className="flex gap-5">
+            <Link href="/privacy" className="hover:text-primary">Privacy</Link>
+            <Link href="/terms" className="hover:text-primary">Terms</Link>
+            <Link href="/login" className="hover:text-primary">Admin</Link>
+          </div>
         </div>
       </div>
     </footer>

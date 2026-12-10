@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  experimental: {},
+  experimental: {
+    optimizePackageImports: ['lucide-react', '@radix-ui/react-dialog'],
+  },
   allowedDevOrigins: ['192.168.1.137', 'localhost'],
 
   // Inlined at build time and read by PWAUpdater to detect that a new deployment
@@ -16,30 +18,29 @@ const nextConfig = {
   compress: true,
   poweredByHeader: false,
   images: {
+    unoptimized: true,
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co' },
     ],
   },
 
-  // "Custom Data & Fieldwork" was renamed to "Statistics, Maths, Financial & Fieldwork"
-  // (2026-07-14) — keep old links/bookmarks working.
+  // Old service and order links now land on the portfolio.
   async redirects() {
     return [
-      { source: '/custom-research', destination: '/statistics-fieldwork', permanent: true },
-      // The multi-step /order/* pages were replaced by the quote form on each service page.
-      { source: '/academic-writing', destination: '/#academic', permanent: true },
-      { source: '/content-writing', destination: '/#content', permanent: true },
-      { source: '/resume-cv', destination: '/#resume', permanent: true },
-      { source: '/statistics-fieldwork', destination: '/#statistics', permanent: true },
-      { source: '/order/custom', destination: '/#statistics', permanent: true },
-      { source: '/order/academic', destination: '/#academic', permanent: true },
-      { source: '/order/content', destination: '/#content', permanent: true },
-      { source: '/order/resume', destination: '/#resume', permanent: true },
-      { source: '/order/statistics', destination: '/#statistics', permanent: true },
-      { source: '/order/dev', destination: '/developer#quote', permanent: true },
-      { source: '/order', destination: '/#quote', permanent: true },
-      { source: '/dashboard/client/order/new/custom', destination: '/dashboard/client/order/new/statistics', permanent: true },
+      { source: '/academic-writing', destination: '/#services', permanent: true },
+      { source: '/content-writing', destination: '/#services', permanent: true },
+      { source: '/resume-cv', destination: '/#services', permanent: true },
+      { source: '/statistics-fieldwork', destination: '/#services', permanent: true },
+      { source: '/custom-research', destination: '/#services', permanent: true },
+      { source: '/order/:path*', destination: '/#contact', permanent: true },
+      { source: '/register', destination: '/', permanent: true },
+      { source: '/dashboard/:path*', destination: '/', permanent: true },
+      { source: '/projects/:path*', destination: '/', permanent: true },
+      { source: '/developer/:path*', destination: '/', permanent: true },
+      { source: '/create', destination: '/', permanent: true },
+      { source: '/forums/:path*', destination: '/', permanent: true },
+      { source: '/pay/:path*', destination: '/', permanent: true },
     ];
   },
 
@@ -56,7 +57,7 @@ const nextConfig = {
         ],
       },
       {
-        source: '/:dir(developa|icons|network|ads)/:file*',
+        source: '/:dir(icons)/:file*',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
         ],

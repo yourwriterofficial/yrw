@@ -10,6 +10,10 @@ export async function GET(request: Request) {
   if (!a.ok) return a.res;
   const u = new URL(request.url).searchParams;
   try {
+    if (u.get('countsOnly') === '1') {
+      const summary = await counts();
+      return NextResponse.json({ counts: summary, me: a.g.email });
+    }
     const assigned = u.get('assignedTo');
     const [threads, summary] = await Promise.all([
       listThreads({

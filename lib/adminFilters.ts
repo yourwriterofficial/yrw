@@ -1,5 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { listAllAuthUsers } from './adminAuth';
 
 const TEST_SITE_SLUGS = new Set([
   'developa-test-store',
@@ -40,17 +39,33 @@ export async function getTestSiteIds(admin: SupabaseClient): Promise<Set<string>
   if (cachedTestIds && cachedTestIds.expiresAt > Date.now()) {
     return cachedTestIds.ids;
   }
-  const [sitesRes, users] = await Promise.all([
-    admin.from('forums').select('id, slug, name, owner_id'),
-    listAllAuthUsers(admin).catch(() => []),
-  ]);
-  const emailById = new Map(users.map((u) => [u.id, u.email]));
+  const { data: sites } = await admin.from('forums').select('id, slug, name, owner_id');
   const ids = new Set<string>();
-  for (const s of sitesRes.data || []) {
-    if (isTestSite(s, emailById.get(s.owner_id))) {
+  const ownerIdsToCheck = new Set<string>();
+  const unresolved: { id: string; slug: string | null; name: string | null; owner_id: string }[] = [];
+
+  for (const s of sites || []) {
+    if (isTestSite(s)) {
       ids.add(s.id);
+    } else if (s.owner_id) {
+      ownerIdsToCheck.add(s.owner_id);
+      unresolved.push(s);
     }
   }
+
+  if (ownerIdsToCheck.size > 0) {
+    const { data: profiles } = await admin
+      .from('profiles')
+      .select('id, email')
+      .in('id', Array.from(ownerIdsToCheck));
+    const emailById = new Map((profiles || []).map((p) => [p.id, p.email]));
+    for (const s of unresolved) {
+      if (isTestEmail(emailById.get(s.owner_id))) {
+        ids.add(s.id);
+      }
+    }
+  }
+
   cachedTestIds = { ids, expiresAt: Date.now() + TEST_IDS_TTL_MS };
   return ids;
 }

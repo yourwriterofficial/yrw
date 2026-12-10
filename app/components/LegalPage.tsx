@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
-import DevelopaHeader from '@/app/components/DevelopaHeader';
-import DevelopaFooter from '@/app/components/DevelopaFooter';
+import Header from '@/app/components/Header';
+import Footer from '@/app/components/Footer';
 
-/** Shared frame for Developa's legal pages: the site header and footer around readable, narrow text. */
+/** Shared frame for the legal pages: the site header and footer around readable, narrow text. */
 export default function LegalPage({ title, updated, intro, children }: { title: string; updated: string; intro?: string; children: ReactNode }) {
   return (
     <div className="min-h-screen bg-primary text-primary flex flex-col">
-      <DevelopaHeader />
-      <main className="flex-1 px-4 sm:px-6 py-10 sm:py-14">
+      <Header />
+      <main className="flex-1 px-4 sm:px-6 pt-28 pb-14">
         <article className="max-w-3xl mx-auto">
-          <p className="text-xs font-bold uppercase tracking-wider text-accent">Developa</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-accent">ResearchWriter</p>
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight mt-2">{title}</h1>
           <p className="text-sm text-secondary mt-2">Last updated {updated}</p>
           {intro && <p className="mt-6 text-base leading-relaxed text-secondary">{intro}</p>}
@@ -18,7 +18,7 @@ export default function LegalPage({ title, updated, intro, children }: { title: 
           </div>
         </article>
       </main>
-      <DevelopaFooter />
+      <Footer />
     </div>
   );
 }

@@ -121,7 +121,7 @@ function UpdatePasswordInner() {
 
   if (phase === 'checking') {
     return (
-      <AuthShell developa={false} title="One moment" subtitle="Checking your link…" footer="">
+      <AuthShell title="One moment" subtitle="Checking your link…">
         <div className="h-6" />
       </AuthShell>
     );
@@ -129,7 +129,7 @@ function UpdatePasswordInner() {
 
   if (phase === 'done') {
     return (
-      <AuthShell developa={false} title="Password updated" subtitle="Taking you to the sign-in page…" footer="">
+      <AuthShell title="Password updated" subtitle="Taking you to the sign-in page…">
         <p className="text-sm text-secondary">You can now log in with your new password.</p>
       </AuthShell>
     );
@@ -138,10 +138,8 @@ function UpdatePasswordInner() {
   if (phase === 'expired') {
     return (
       <AuthShell
-        developa={false}
         title="This link has expired"
         subtitle="Reset links work once and expire after a while. Enter your email and we will send a new one."
-        footer={<a href="/login" className="text-accent font-semibold hover:underline">Back to log in</a>}
       >
         {sent ? (
           <p className="text-sm">We sent a new link to <strong>{email}</strong>. Open it on this device, and check your spam folder if it does not arrive.</p>
@@ -161,10 +159,8 @@ function UpdatePasswordInner() {
 
   return (
     <AuthShell
-      developa={false}
       title="Set a new password"
       subtitle="Choose a password you will remember. You will use it to log in."
-      footer={<a href="/login" className="text-accent font-semibold hover:underline">Back to log in</a>}
     >
       <form onSubmit={submit} className="space-y-4">
         <div>

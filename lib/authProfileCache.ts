@@ -24,12 +24,13 @@ export async function resolveIsAdmin(userId: string): Promise<boolean> {
 
   const req = (async () => {
     try {
-      const { data: profile } = await supabase
+      const { data: profile, error } = await supabase
         .from('profiles')
         .select('is_admin')
         .eq('id', userId)
         .single();
-      const isAdmin = !!profile?.is_admin;
+      if (error || !profile) return false;
+      const isAdmin = !!profile.is_admin;
       if (typeof window !== 'undefined') {
         try {
           sessionStorage.setItem(`${ADMIN_CACHE_PREFIX}${userId}`, isAdmin ? '1' : '0');

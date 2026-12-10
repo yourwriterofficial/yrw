@@ -16,8 +16,8 @@ export default function PushAutoSubscriber() {
   useEffect(() => {
     if (resolved.current) return;
     resolved.current = true;
-    supabase.auth.getUser().then(({ data }) => {
-      if (data?.user?.id) setUserId(data.user.id);
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session?.user?.id) setUserId(data.session.user.id);
     });
   }, []);
 

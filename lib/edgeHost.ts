@@ -14,9 +14,23 @@ export function resolveHost(headers: Headers, fallback = ''): string {
     claimed &&
     given.length === secret.length &&
     timingSafeEqual(Buffer.from(given), Buffer.from(secret)) &&
-    /^[a-z0-9-]+(\.[a-z0-9-]+)*\.developa\.me$/.test(claimed)
+    (claimed === 'developa.me' || /^[a-z0-9-]+(\.[a-z0-9-]+)*\.developa\.me$/.test(claimed))
   ) {
     return claimed;
   }
   return headers.get('host') || fallback;
+}
+
+/**
+ * Computes the visitor-facing origin & hostname cleanly even when proxied across a
+ * Cloudflare Worker (`x-developa-host` verified by `DEVELOPA_EDGE_SECRET`).
+ */
+export function resolvePublicOrigin(headers: Headers, requestUrl: string): { origin: string; host: string; hostname: string } {
+  const parsed = new URL(requestUrl);
+  const resolved = resolveHost(headers, parsed.host);
+  const hostname = resolved.split(':')[0];
+  if (resolved !== parsed.host) {
+    return { origin: `https://${resolved}`, host: resolved, hostname };
+  }
+  return { origin: parsed.origin, host: parsed.host, hostname: parsed.hostname };
 }

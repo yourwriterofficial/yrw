@@ -1,11 +1,6 @@
-import { createClient } from '@supabase/supabase-js';
 import { after } from 'next/server';
+import { supabaseAdmin as supabase } from './supabaseAdmin';
 import { sendSystemEmail } from './emailService';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!
-);
 
 export type NotificationType = 'order_update' | 'payment' | 'vault_delivery' | 'admin_message' | 'promotion' | 'system';
 

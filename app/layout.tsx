@@ -6,11 +6,8 @@ import "./theme-skins-2.css";
 import "./theme-skins-3.css";
 import PWAUpdater from "./components/PWAUpdater";
 import { ThemeProvider } from "./components/ThemeProvider";
-import OrderAssistant from "./components/OrderAssistant";
 import PushAutoSubscriber from "./components/PushAutoSubscriber";
 import { ToastContainer } from "./components/ui/Toast";
-import ReferralCapture from "./components/ReferralCapture";
-import PromoPopup from "./components/PromoPopup";
 import { siteUrl } from "@/lib/siteUrl";
 
 // The fonts are kept in the project (app/fonts) rather than downloaded from Google when the site is built,
@@ -38,47 +35,49 @@ export const viewport: Viewport = {
 
 const SITE = siteUrl();
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE),
-  title: {
-    default: "YourResearchWriter | Research, Writing, Software & Creative Services",
-    template: "%s | YourResearchWriter",
-  },
-  description:
-    "Expert research & academic writing, content, executive resumes, and full-stack software development. Clear quotes, milestone payments, delivered to your deadline.",
-  keywords: [
-    "research writing", "academic writing", "dissertation help", "thesis writing",
-    "content writing", "resume writing", "software development", "Nigeria",
-  ],
-  manifest: "/manifest.json",
-  icons: {
-    icon: [
-      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL(SITE),
+    title: {
+      default: "YourResearchWriter | Research, Writing & Software Portfolio",
+      template: "%s | YourResearchWriter",
+    },
+    description:
+      "Research and academic writing, data analysis, content, CVs and custom software. A portfolio of services from YourResearchWriter.",
+    keywords: [
+      "research writing", "academic writing", "dissertation help", "thesis writing",
+      "content writing", "resume writing", "software development", "Nigeria",
     ],
-    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-  },
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    siteName: "YourResearchWriter",
-    title: "YourResearchWriter | Research, Writing, Software & Creative Services",
-    description:
-      "Expert research & academic writing, content, executive resumes, and full-stack software development. Clear quotes, milestone payments, delivered to your deadline.",
-    url: SITE,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "YourResearchWriter",
-    description:
-      "Expert research & academic writing, content, resumes, and software development.",
-  },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "YRW",
-  },
-};
+    manifest: "/manifest.json",
+    icons: {
+      icon: [
+        { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+        { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+      ],
+      apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    },
+    alternates: { canonical: "/" },
+    openGraph: {
+      type: "website",
+      siteName: "YourResearchWriter",
+      title: "YourResearchWriter | Research, Writing & Software Portfolio",
+      description:
+        "Research and academic writing, data analysis, content, CVs and custom software. A portfolio of services from YourResearchWriter.",
+      url: SITE,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "YourResearchWriter",
+      description:
+        "Expert research & academic writing, content, resumes, and software development.",
+    },
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "black-translucent",
+      title: "YRW",
+    },
+  };
+}
 
 export default function RootLayout({
   children,
@@ -115,10 +114,7 @@ export default function RootLayout({
           <PWAUpdater />
           <PushAutoSubscriber />
           <ToastContainer />
-          <ReferralCapture />
           {children}
-          <OrderAssistant />
-          <PromoPopup />
           <a
             href="https://wa.me/2348121443666"
             target="_blank"

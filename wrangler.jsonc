@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "researchwriter",
+  "account_id": "340b8244251b259e963356ae1e836691",
+  "main": ".open-next/worker-cron.js",
+  "compatibility_date": "2026-09-23",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "placement": {
+    "mode": "smart"
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "researchwriter"
+    }
+  ],
+  // Public configuration only. Sensitive keys (SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY,
+  // PAYSTACK_SECRET_KEY, RESEND_API_KEY, BREVO_API_KEY, CRON_SECRET, VAPID_PRIVATE_KEY,
+  // DEVELOPA_EDGE_SECRET, MAIL_SECRET, DRIVE_UPLOAD_SECRET, DRIVE_BACKUP_SECRET,
+  // BACKUP_PASSPHRASE, ANALYTICS_SALT, etc.) must be set via `npx wrangler secret put <NAME>`.
+  "vars": {
+    "NEXT_PUBLIC_SUPABASE_URL": "https://ijijpzurrgaylnomygys.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqaWpwenVycmdheWxub215Z3lzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NjAzNzgsImV4cCI6MjExMjAzNjM3OH0.vLeoAz3e8eSZ5GRtFHSBzmEajSEFSVoxIY83i5OMjMA",
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_W41Mm0Fhr8fmNSOJRkgZ1Q_vGqGFMlA",
+    "NEXT_PUBLIC_BASE_URL": "https://yourresearchwriter.com.ng",
+    "NEXT_PUBLIC_MAIN_URL": "https://yourresearchwriter.com.ng",
+    "NEXT_PUBLIC_SITE_URL": "https://yourresearchwriter.com.ng",
+    "NEXT_PUBLIC_VAPID_PUBLIC_KEY": "BA8RM3ej0pbVl5vx_DBKyv7GECKHji3F6oCCbzUjola1Uf0tLuh8nuDqwURDkJ_cgK8zhhNM-kq_-pAkLYtS3Y4",
+    "VAPID_SUBJECT": "https://yourresearchwriter.com.ng",
+    "ADMIN_EMAIL": "yourwriterofficial@gmail.com",
+    "NODE_VERSION": "22.12.0"
+  }
+}
