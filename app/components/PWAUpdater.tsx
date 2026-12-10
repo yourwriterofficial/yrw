@@ -7,7 +7,6 @@ import { useEffect } from 'react';
 // per release instead of relying on a hand-bumped constant.
 const CURRENT_VERSION =
   process.env.NEXT_PUBLIC_BUILD_ID ||
-  process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ||
   'dev';
 
 // Keys that survive the purge: without these the user is silently logged out.

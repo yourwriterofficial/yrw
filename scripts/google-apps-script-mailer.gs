@@ -11,7 +11,7 @@
  *      MAIL_SECRET = <a long random secret>
  *    (or change SHARED_SECRET below)
  * 4. Deploy > New deployment > type "Web app". Execute as: Me. Who has access: Anyone.
- * 5. Copy the Web app URL and add to .env.local and your hosting platform (Vercel/Cloudflare):
+ * 5. Copy the Web app URL and add to .env.local and your hosting platform (Cloudflare):
  *      GOOGLE_APPS_SCRIPT_MAIL_URL="https://script.google.com/macros/s/.../exec"
  *      MAIL_SECRET="the same long random secret"
  */

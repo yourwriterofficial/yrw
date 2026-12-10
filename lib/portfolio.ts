@@ -33,31 +33,43 @@ export const SERVICES = [
   },
 ];
 
+export const FACTS = [
+  { value: '5', label: 'Disciplines under one roof' },
+  { value: '24h', label: 'Typical time to a quote' },
+  { value: '100%', label: 'Original, checked work' },
+  { value: '1:1', label: 'Direct contact, start to finish' },
+];
+
 export const WORK = [
   {
     title: 'Postgraduate dissertations',
     field: 'Academic · Research',
     text: 'Full dissertations from proposal to final chapter: literature review, methodology, analysis and referencing, delivered chapter by chapter for feedback.',
+    tags: ['Literature review', 'Methodology', 'Referencing'],
   },
   {
     title: 'Survey and statistical analysis',
     field: 'Statistics · Fieldwork',
     text: 'Questionnaire design, data collection and SPSS analysis, with results written up in plain language and supporting tables and charts.',
+    tags: ['SPSS', 'Survey design', 'Reporting'],
   },
   {
     title: 'Long-form content and eBooks',
     field: 'Content · Editorial',
     text: 'SEO articles, guides and eBooks written to a brand voice, researched and edited before delivery.',
+    tags: ['SEO', 'Editing', 'Brand voice'],
   },
   {
     title: 'Executive CVs and LinkedIn profiles',
     field: 'Careers · Branding',
     text: 'Role-targeted CVs and profile rewrites that read well for both recruiters and applicant tracking systems.',
+    tags: ['ATS-ready', 'Cover letters', 'LinkedIn'],
   },
   {
     title: 'Web platforms and business tools',
     field: 'Software · Full stack',
     text: 'Custom web applications, dashboards, payment and email integrations, built to a fixed scope with source code and documentation handed over.',
+    tags: ['Next.js', 'APIs', 'Payments & email'],
   },
 ];
 

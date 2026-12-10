@@ -51,7 +51,7 @@ export async function reportServerError(
         `<p>Page: <code>${esc(request?.method || 'GET')} ${esc(path || '(unknown)')}</code><br>` +
         `Kind: ${esc(String(context?.routeType || 'unknown'))}${e?.digest ? ` · reference ${esc(String(e.digest))}` : ''}</p>` +
         (stack ? `<pre style="font-size:12px;white-space:pre-wrap;background:#f1f5f9;padding:12px;border-radius:8px">${esc(stack)}</pre>` : '') +
-        `<p style="font-size:12px;color:#64748b">Sent once per problem every 20 minutes. Full details are in the Vercel logs for this time.</p>`,
+        `<p style="font-size:12px;color:#64748b">Sent once per problem every 20 minutes. Full details are in the Cloudflare Worker logs for this time.</p>`,
     });
   } catch {
     // Reporting must never break anything.

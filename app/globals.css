@@ -574,3 +574,13 @@ img, svg, video { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .premium-skin .premium-card, .premium-skin .premium-card:hover { transition: none; transform: none; }
 }
+
+/* Portfolio: scroll reveal and hero backdrop */
+.reveal { opacity: 0; transform: translateY(16px); transition: opacity .7s ease, transform .7s ease; transition-delay: var(--reveal-delay, 0ms); }
+.reveal.is-in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+.hero-glow { background:
+  radial-gradient(60% 50% at 80% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+  radial-gradient(40% 40% at 0% 30%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
+.work-card { transition: border-color .25s ease, transform .25s ease, background .25s ease; }
+.work-card:hover { border-color: var(--accent); transform: translateY(-2px); background: var(--bg-hover); }
