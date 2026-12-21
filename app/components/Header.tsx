@@ -23,7 +23,7 @@ export default function Header() {
   }, []);
 
   return (
-    <header className={`fixed top-0 inset-x-0 z-40 transition-colors ${scrolled || open ? 'bg-primary/90 backdrop-blur border-b border-theme' : 'bg-transparent'}`}>
+    <header className={`fixed top-0 inset-x-0 z-40 transition-colors ${scrolled || open ? 'bg-primary border-b border-theme' : 'bg-transparent'}`}>
       <div className="max-w-[1100px] mx-auto px-[var(--page-gutter)] h-16 flex items-center justify-between">
         <Link href="/" className="font-bold tracking-tight flex items-center gap-2.5 select-none">
           <span className="serif text-xl font-semibold">YourResearchWriter</span>

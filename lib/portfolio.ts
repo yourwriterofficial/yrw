@@ -123,7 +123,7 @@ export const SITES = [
 ];
 
 export const FAQ = [
-  { q: 'How fast will I hear back?', a: 'Usually within 5 minutes of your message. A full written quote follows as soon as I have seen your brief and deadline.' },
+  { q: 'How fast will I hear back?', a: 'Usually within 5 minutes of your message. A full written quote follows as soon as we have seen your brief and deadline.' },
   { q: 'How do I pay?', a: 'By bank transfer, using the details on your invoice. You get a receipt as soon as payment is confirmed. There are no online accounts or card forms.' },
   { q: 'Is my work kept private?', a: 'Yes. Briefs, drafts and files are confidential and never published or shared.' },
   { q: 'What if I need changes?', a: 'Reasonable revisions within the agreed scope are included. Anything outside it is quoted separately before work starts.' },
