@@ -1,5 +1,5 @@
 /**
- * Developa.me & YourResearchWriter — Cloudflare Email Worker
+ * YourResearchWriter — Cloudflare Email Worker
  * Handles:
  * 1. Cloudflare Email Routing Inbound (`email` handler) -> forwards to /api/email/inbound
  * 2. Outbound relay (`fetch` handler) -> sends via SEND_EMAIL binding, Brevo, or Apps Script fallback
@@ -130,8 +130,16 @@ function extractSenderName(headerVal) {
   return m ? m[1].trim() : "";
 }
 
+const MAX_RAW_BYTES = 2_000_000;
+
 export default {
   async email(message, env) {
+    // Very large mail is refused up front so one attachment cannot flood the inbox.
+    if (message.rawSize && message.rawSize > MAX_RAW_BYTES) {
+      message.setReject("Message too large for the support inbox (limit 2 MB).");
+      return;
+    }
+
     const rawBuffer = await new Response(message.raw).arrayBuffer();
     const rawBody = new TextDecoder("utf-8", { fatal: false }).decode(rawBuffer);
 
@@ -139,7 +147,7 @@ export default {
     const fromHeader = message.headers.get("from") || "";
     const messageId = message.headers.get("message-id") || undefined;
     const inReplyTo = message.headers.get("in-reply-to") || undefined;
-    const ingestUrl = env.INBOUND_WEBHOOK_URL || "https://yourresearchwriter.com.ng/api/email/inbound";
+    const ingestUrl = env.INBOUND_WEBHOOK_URL || "https://www.yourresearchwriter.com.ng/api/email/inbound";
     const secret = env.EMAIL_INGEST_SECRET || env.MAIL_SECRET || "";
 
     const res = await fetch(ingestUrl, {
@@ -156,6 +164,7 @@ export default {
         rawBody,
         messageId,
         inReplyTo,
+        autoSubmitted: message.headers.get("auto-submitted") || undefined,
       }),
     });
 
@@ -168,7 +177,8 @@ export default {
     if (!res.ok) {
       const errTxt = await res.text().catch(() => "");
       console.error("Inbound webhook error:", res.status, errTxt);
-      message.setReject(`Webhook failed (${res.status})`);
+      // Throwing is a temporary failure, so the sender's server retries. setReject would bounce the mail for good.
+      throw new Error(`Inbound endpoint answered ${res.status}`);
     }
   },
 
@@ -177,7 +187,7 @@ export default {
     if (request.method === "GET") {
       return json({
         ok: true,
-        service: "Developa.me & YourResearchWriter Cloudflare Email Worker",
+        service: "YourResearchWriter Cloudflare Email Worker",
         hasSendEmailBinding: Boolean(env.SEND_EMAIL),
         hasBrevoFallback: Boolean(env.BREVO_API_KEY),
         hasAppsScriptFallback: Boolean(env.GOOGLE_APPS_SCRIPT_MAIL_URL || env.GOOGLE_APPS_SCRIPT_URL),

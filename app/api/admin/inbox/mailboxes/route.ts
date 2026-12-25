@@ -15,16 +15,16 @@ export async function GET() {
   }
 }
 
-const addSchema = z.object({ address: z.string().trim().email().max(200), display_name: z.string().trim().max(80).default(''), brand: z.enum(['developa', 'yourwriter']) });
+const addSchema = z.object({ address: z.string().trim().email().max(200), display_name: z.string().trim().max(80).default('') });
 
-/** Add an address (for example the Developa support address once it exists) and say which brand it belongs to. */
+/** Add an address. */
 export async function POST(request: Request) {
   const a = await adminOnly();
   if (!a.ok) return a.res;
   const parsed = addSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: 'Enter a full email address and pick a brand.' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: 'Enter a full email address first.' }, { status: 400 });
   try {
-    return NextResponse.json({ ok: true, mailbox: await addMailbox(parsed.data.address, parsed.data.display_name, parsed.data.brand) }, { status: 201 });
+    return NextResponse.json({ ok: true, mailbox: await addMailbox(parsed.data.address, parsed.data.display_name) }, { status: 201 });
   } catch (err) {
     return failure(err, 'Could not add the mailbox.');
   }
@@ -33,7 +33,6 @@ export async function POST(request: Request) {
 const patchSchema = z.object({
   id: z.string().uuid(),
   display_name: z.string().trim().max(80).optional(),
-  brand: z.enum(['developa', 'yourwriter']).optional(),
   status: z.enum(['active', 'paused']).optional(),
 });
 

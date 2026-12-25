@@ -17,7 +17,7 @@ const schema = z.object({
   set_status: z.enum(['open', 'pending', 'resolved']).optional(),
 });
 
-/** Send a reply (or a new message) from one of the brand mailboxes. */
+/** Send a reply (or a new message) from one of the mailboxes. */
 export async function POST(request: Request) {
   const a = await adminOnly();
   if (!a.ok) return a.res;

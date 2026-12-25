@@ -2,7 +2,6 @@ import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
-import { resolvePublicOrigin } from '@/lib/edgeHost';
 
 /**
  * Handles server-generated email links (magic link, recovery, invite, etc.)
@@ -13,7 +12,7 @@ import { resolvePublicOrigin } from '@/lib/edgeHost';
  */
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
-  const { origin: publicOrigin } = resolvePublicOrigin(request.headers, request.url);
+  const publicOrigin = requestUrl.origin;
   const token_hash = requestUrl.searchParams.get('token_hash');
   const type = requestUrl.searchParams.get('type') as EmailOtpType | null;
   const next = requestUrl.searchParams.get('next');

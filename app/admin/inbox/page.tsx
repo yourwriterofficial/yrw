@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { Star, Search, Inbox as InboxIcon, Send, StickyNote, Trash2, Plus, Settings2, ArrowLeft, Mail, CornerUpLeft } from 'lucide-react';
-import { BRANDS, type InboxBrand } from '@/lib/inboxBrands';
 
-interface Thread { id: string; ref_code: string; mailbox_id: string; brand: InboxBrand; subject: string; customer_email: string; customer_name: string | null; status: 'open' | 'pending' | 'resolved' | 'spam'; priority: 'low' | 'normal' | 'high' | 'urgent'; assigned_to: string | null; starred: boolean; unread: boolean; last_message_at: string; preview: string; last_direction: string }
+interface Thread { id: string; ref_code: string; mailbox_id: string; subject: string; customer_email: string; customer_name: string | null; status: 'open' | 'pending' | 'resolved' | 'spam'; priority: 'low' | 'normal' | 'high' | 'urgent'; assigned_to: string | null; starred: boolean; unread: boolean; last_message_at: string; preview: string; last_direction: string }
 interface Message { id: string; direction: 'inbound' | 'outbound'; from_address: string; from_name: string | null; to_addresses: string[]; subject: string; body_text: string | null; created_at: string; sent_by: string | null }
 interface Note { id: string; author_name: string | null; author_email: string; content: string; created_at: string }
-interface Mailbox { id: string; address: string; display_name: string; brand: InboxBrand; status: 'active' | 'paused' }
-interface Macro { id: string; title: string; subject: string | null; body: string; brand: InboxBrand | null; category: string }
-interface Counts { total: number; unread: number; developa: { open: number; unread: number }; yourwriter: { open: number; unread: number } }
+interface Mailbox { id: string; address: string; display_name: string; status: 'active' | 'paused' }
+interface Macro { id: string; title: string; subject: string | null; body: string; category: string }
+interface Counts { total: number; unread: number; }
 
 async function api<T = Record<string, unknown>>(url: string, method = 'GET', body?: unknown) {
   const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
@@ -22,14 +21,7 @@ const ago = (d: string) => formatDistanceToNow(new Date(d), { addSuffix: true })
 const STATUS_LABEL: Record<string, string> = { open: 'Open', pending: 'Waiting for customer', resolved: 'Resolved', spam: 'Spam' };
 const PRIORITY_DOT: Record<string, string> = { urgent: 'bg-danger', high: 'bg-warning', normal: 'bg-transparent', low: 'bg-secondary' };
 
-function BrandBadge({ brand }: { brand: InboxBrand }) {
-  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${BRANDS[brand].badge}`}>{BRANDS[brand].short}</span>;
-}
-
 export default function AdminInboxPage() {
-  // Open on the tab of the admin you are in: Developa on developa.me, YourResearchWriter on the main site.
-  const [brand, setBrand] = useState<'all' | InboxBrand>('all');
-  useEffect(() => { if (typeof window !== 'undefined') setBrand(window.location.hostname.includes('developa') ? 'developa' : 'yourwriter'); }, []);
   const [status, setStatus] = useState<'open' | 'pending' | 'resolved' | 'spam' | 'all'>('open');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [q, setQ] = useState('');
@@ -48,12 +40,12 @@ export default function AdminInboxPage() {
   const flash = (ok: boolean, text: string) => { setNote({ ok, text }); setTimeout(() => setNote(null), 4500); };
 
   const load = useCallback(async () => {
-    const p = new URLSearchParams({ brand, status, ...(unreadOnly ? { unread: '1' } : {}), ...(q.trim() ? { q: q.trim() } : {}) });
+    const p = new URLSearchParams({ status, ...(unreadOnly ? { unread: '1' } : {}), ...(q.trim() ? { q: q.trim() } : {}) });
     const r = await api<{ threads?: Thread[]; counts?: Counts; me?: string }>(`/api/admin/inbox/threads?${p}`);
     setNeedsUpdate(!!r.data.needs_update);
     if (r.ok) { setThreads(r.data.threads || []); setCounts(r.data.counts || null); setMe(r.data.me || ''); }
     setLoading(false);
-  }, [brand, status, unreadOnly, q]);
+  }, [status, unreadOnly, q]);
 
   useEffect(() => { const t = setTimeout(() => { void load(); }, q ? 300 : 0); return () => clearTimeout(t); }, [load, q]);
   // New mail shows up without a refresh.
@@ -76,18 +68,12 @@ export default function AdminInboxPage() {
     await load();
   };
 
-  const brandTabs: { key: 'all' | InboxBrand; label: string; unread?: number }[] = [
-    { key: 'all', label: 'All', unread: counts?.unread },
-    { key: 'developa', label: 'Developa', unread: counts?.developa.unread },
-    { key: 'yourwriter', label: 'YourResearchWriter', unread: counts?.yourwriter.unread },
-  ];
-
   return (
     <div className="p-4 md:p-6 max-w-[1500px] mx-auto space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black tracking-tight flex items-center gap-2"><InboxIcon className="w-6 h-6 text-accent" /> Support inbox</h1>
-          <p className="text-sm text-secondary mt-0.5">Customer email for Developa and YourResearchWriter in one place.</p>
+          <p className="text-sm text-secondary mt-0.5">Customer email in one place.</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setPanel(panel === 'macros' ? 'none' : 'macros')} className={`h-10 px-4 rounded-xl border text-sm font-medium ${panel === 'macros' ? 'border-accent bg-accent/10' : 'border-theme hover:bg-hover'}`}>Saved replies</button>
@@ -107,13 +93,6 @@ export default function AdminInboxPage() {
         {/* list */}
         <section className={`g-card overflow-hidden flex flex-col min-h-0 ${selected ? 'hidden xl:flex' : 'flex'}`}>
           <div className="p-3 border-b border-theme space-y-2.5 shrink-0">
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-secondary/60 border border-theme" role="group" aria-label="Which brand">
-              {brandTabs.map((t) => (
-                <button key={t.key} onClick={() => setBrand(t.key)} aria-pressed={brand === t.key} className={`h-8 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${brand === t.key ? 'bg-card shadow-sm text-primary' : 'text-secondary hover:text-primary'}`}>
-                  <span className="truncate">{t.label}</span>{!!t.unread && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-[var(--accent-foreground)] text-[10px] font-bold flex items-center justify-center">{t.unread}</span>}
-                </button>
-              ))}
-            </div>
             <div className="relative"><Search className="w-4 h-4 text-secondary absolute left-3 top-1/2 -translate-y-1/2" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email, subject or T-code" aria-label="Search the inbox" className="w-full h-10 rounded-xl border border-theme bg-card pl-9 pr-3 text-sm" /></div>
             <div className="flex flex-wrap gap-1.5">
               {(['open', 'pending', 'resolved', 'spam', 'all'] as const).map((s) => <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s} className={`h-7 px-2.5 rounded-lg text-xs font-medium border ${status === s ? 'border-accent bg-accent/10 text-accent' : 'border-theme text-secondary hover:bg-hover'}`}>{s === 'all' ? 'Everything' : s === 'pending' ? 'Waiting' : STATUS_LABEL[s]}</button>)}
@@ -136,7 +115,7 @@ export default function AdminInboxPage() {
               {threads.map((t) => (
                 <li key={t.id} className={`flex gap-3 px-3 py-3 cursor-pointer transition border-l-2 ${selected === t.id ? 'bg-accent/5 border-accent' : 'border-transparent hover:bg-hover'}`} onClick={() => { setSelected(t.id); setPanel('none'); }}>
                   <div className="relative shrink-0">
-                    <Initial name={t.customer_name || t.customer_email} brand={t.brand} />
+                    <Initial name={t.customer_name || t.customer_email} />
                     <input type="checkbox" aria-label={`Pick ${t.subject}`} checked={checked.includes(t.id)} onClick={(e) => e.stopPropagation()} onChange={() => setChecked((c) => (c.includes(t.id) ? c.filter((x) => x !== t.id) : [...c, t.id]))} className={`absolute -left-1 -top-1 w-4 h-4 ${checked.includes(t.id) ? '' : 'opacity-0 hover:opacity-100 focus:opacity-100'}`} />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -148,7 +127,6 @@ export default function AdminInboxPage() {
                     <p className={`text-[13px] truncate ${t.unread ? 'font-semibold' : 'text-secondary'}`}>{t.subject}</p>
                     <p className="text-xs text-secondary truncate">{t.last_direction === 'outbound' ? 'You: ' : ''}{previewText(t.preview)}</p>
                     <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                      <BrandBadge brand={t.brand} />
                       {t.status !== 'open' && <span className="text-[10px] px-1.5 py-0.5 rounded-md border border-theme text-secondary">{STATUS_LABEL[t.status]}</span>}
                       {t.priority !== 'normal' && <span className="flex items-center gap-1 text-[10px] text-secondary"><span className={`w-1.5 h-1.5 rounded-full ${PRIORITY_DOT[t.priority]}`} />{t.priority}</span>}
                       {t.assigned_to && <span className="text-[10px] text-secondary">→ {t.assigned_to.split('@')[0]}</span>}
@@ -172,10 +150,10 @@ export default function AdminInboxPage() {
   );
 }
 
-/** Round initial for a person, tinted by the brand they wrote to. */
-function Initial({ name, brand }: { name: string; brand: InboxBrand }) {
+/** Round initial for a person. */
+function Initial({ name }: { name: string }) {
   const c = (name.trim()[0] || '?').toUpperCase();
-  return <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold ${brand === 'developa' ? 'bg-accent/15 text-accent' : 'bg-success/15 text-success'}`}>{c}</div>;
+  return <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold bg-success/15 text-success`}>{c}</div>;
 }
 
 /** The first lines of a message without the quoted earlier mail ("On … wrote:" and "> …"). */
@@ -212,7 +190,7 @@ function ThreadView({ id, me, mailboxes, macros, onBack, onChanged, onDeleted, f
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [d?.messages.length, d?.notes.length]);
 
-  const brandBoxes = useMemo(() => mailboxes.filter((m) => d && m.brand === d.thread.brand && m.status === 'active'), [mailboxes, d]);
+  const brandBoxes = useMemo(() => mailboxes.filter((m) => d && m.status === 'active'), [mailboxes, d]);
   if (!d) return <div className="g-card p-8 text-sm text-secondary">Opening…</div>;
   const t = d.thread;
 
@@ -226,7 +204,7 @@ function ThreadView({ id, me, mailboxes, macros, onBack, onChanged, onDeleted, f
   const addNote = async () => { if (!noteText.trim()) return; const r = await api('/api/admin/inbox/notes', 'POST', { thread_id: t.id, content: noteText }); if (r.ok) { setNoteText(''); await load(); } else flash(false, (r.data.error as string) || 'Could not save the note.'); };
   const applyMacro = (m: Macro) => { const first = (t.customer_name || t.customer_email.split('@')[0]).split(' ')[0]; setBody((b) => (b ? b + '\n\n' : '') + m.body.replace(/\{\{\s*name\s*\}\}/g, first)); if (m.subject) setSubject(m.subject); };
   const remove = async () => { if (!confirm('Delete this conversation for good?')) return; await api(`/api/admin/inbox/threads/${t.id}`, 'DELETE'); onDeleted(); };
-  const myMacros = macros.filter((m) => !m.brand || m.brand === t.brand);
+  const myMacros = macros;
   const sel = 'h-9 rounded-lg border border-theme bg-card px-2.5 text-sm font-medium';
 
   // Messages and private notes in the order they happened.
@@ -240,11 +218,11 @@ function ThreadView({ id, me, mailboxes, macros, onBack, onChanged, onDeleted, f
       <div className="px-4 py-3 border-b border-theme space-y-3 shrink-0">
         <div className="flex items-start gap-3">
           <button onClick={onBack} aria-label="Back to the list" className="xl:hidden w-9 h-9 rounded-lg hover:bg-hover flex items-center justify-center shrink-0"><ArrowLeft className="w-5 h-5" /></button>
-          <Initial name={t.customer_name || t.customer_email} brand={t.brand} />
+          <Initial name={t.customer_name || t.customer_email} />
           <div className="min-w-0 flex-1">
             <h2 className="font-bold text-base leading-snug break-words">{t.subject}</h2>
             <p className="text-xs text-secondary mt-0.5 break-words">{t.customer_name ? `${t.customer_name} · ` : ''}<a href={`mailto:${t.customer_email}`} className="hover:underline">{t.customer_email}</a> · to {d.mailbox?.address || 'mailbox'}</p>
-            <div className="flex items-center gap-2 mt-1.5"><BrandBadge brand={t.brand} /><span className="font-mono text-[11px] text-secondary">{t.ref_code}</span></div>
+            <div className="flex items-center gap-2 mt-1.5"><span className="font-mono text-[11px] text-secondary">{t.ref_code}</span></div>
           </div>
           <button onClick={() => patch({ starred: !t.starred })} aria-label={t.starred ? 'Remove star' : 'Star'} className="w-9 h-9 rounded-lg hover:bg-hover flex items-center justify-center shrink-0"><Star className={`w-5 h-5 ${t.starred ? 'fill-warning text-warning' : 'text-secondary'}`} /></button>
         </div>
@@ -342,13 +320,13 @@ function ComposePanel({ mailboxes, macros, onClose, onSent, flash }: { mailboxes
       <div className="flex items-center justify-between"><h3 className="font-medium">New message</h3><button type="button" onClick={onClose} className="text-sm text-secondary hover:text-primary">Close</button></div>
       {active.length === 0 && <p className="text-sm text-warning">Add a mailbox first (Mailboxes).</p>}
       <div className="grid sm:grid-cols-3 gap-3">
-        <div><label className="block text-xs font-medium mb-1" htmlFor="c-from">From</label><select id="c-from" value={mailboxId} onChange={(e) => setMailboxId(e.target.value)} className="input-box w-full">{active.map((m) => <option key={m.id} value={m.id}>{BRANDS[m.brand].short}: {m.address}</option>)}</select></div>
+        <div><label className="block text-xs font-medium mb-1" htmlFor="c-from">From</label><select id="c-from" value={mailboxId} onChange={(e) => setMailboxId(e.target.value)} className="input-box w-full">{active.map((m) => <option key={m.id} value={m.id}>{m.address}</option>)}</select></div>
         <div><label className="block text-xs font-medium mb-1" htmlFor="c-to">To</label><input id="c-to" type="email" required value={to} onChange={(e) => setTo(e.target.value)} className="input-box w-full" /></div>
         <div><label className="block text-xs font-medium mb-1" htmlFor="c-name">Their name <span className="text-secondary font-normal">(optional)</span></label><input id="c-name" value={name} onChange={(e) => setName(e.target.value)} className="input-box w-full" /></div>
       </div>
       <div><label className="block text-xs font-medium mb-1" htmlFor="c-sub">Subject</label><input id="c-sub" required value={subject} onChange={(e) => setSubject(e.target.value)} className="input-box w-full" /></div>
-      {mb && macros.filter((m) => !m.brand || m.brand === mb.brand).length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs text-secondary">Saved replies:</span>{macros.filter((m) => !m.brand || m.brand === mb.brand).slice(0, 8).map((m) => <button type="button" key={m.id} onClick={() => { setBody((b) => (b ? b + '\n\n' : '') + m.body.replace(/\{\{\s*name\s*\}\}/g, (name || to.split('@')[0]).split(' ')[0])); if (m.subject) setSubject(m.subject); }} className="px-2.5 h-7 rounded-full border border-theme hover:bg-hover text-xs">{m.title}</button>)}</div>
+      {mb && macros.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs text-secondary">Saved replies:</span>{macros.slice(0, 8).map((m) => <button type="button" key={m.id} onClick={() => { setBody((b) => (b ? b + '\n\n' : '') + m.body.replace(/\{\{\s*name\s*\}\}/g, (name || to.split('@')[0]).split(' ')[0])); if (m.subject) setSubject(m.subject); }} className="px-2.5 h-7 rounded-full border border-theme hover:bg-hover text-xs">{m.title}</button>)}</div>
       )}
       <textarea required value={body} onChange={(e) => setBody(e.target.value)} rows={6} aria-label="Message" className="input-box w-full" />
       <button type="submit" disabled={busy || !mailboxId} className="h-10 px-6 rounded-full bg-accent text-[var(--accent-foreground)] text-sm font-medium disabled:opacity-50">{busy ? 'Sending…' : 'Send'}</button>
@@ -361,26 +339,24 @@ function ComposePanel({ mailboxes, macros, onClose, onSent, flash }: { mailboxes
 function MailboxesPanel({ mailboxes, reload, flash }: { mailboxes: Mailbox[]; reload: () => Promise<void>; flash: (ok: boolean, t: string) => void }) {
   const [address, setAddress] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [brand, setBrand] = useState<InboxBrand>('developa');
-  const add = async (e: React.FormEvent) => { e.preventDefault(); const r = await api('/api/admin/inbox/mailboxes', 'POST', { address, display_name: displayName, brand }); flash(r.ok, r.ok ? 'Mailbox added.' : (r.data.error as string) || 'Could not add it.'); if (r.ok) { setAddress(''); setDisplayName(''); await reload(); } };
+  const add = async (e: React.FormEvent) => { e.preventDefault(); const r = await api('/api/admin/inbox/mailboxes', 'POST', { address, display_name: displayName }); flash(r.ok, r.ok ? 'Mailbox added.' : (r.data.error as string) || 'Could not add it.'); if (r.ok) { setAddress(''); setDisplayName(''); await reload(); } };
   const patch = async (id: string, p: Record<string, unknown>) => { const r = await api('/api/admin/inbox/mailboxes', 'PATCH', { id, ...p }); flash(r.ok, r.ok ? 'Saved.' : (r.data.error as string) || 'Could not save.'); await reload(); };
   return (
     <div className="g-card p-5 space-y-4">
-      <div><h3 className="font-medium">Mailboxes</h3><p className="text-sm text-secondary">Each address belongs to a brand. Mail sent to it appears under that brand, and replies go out from it. A new address that receives mail is added automatically, with the brand taken from its domain.</p></div>
+      <div><h3 className="font-medium">Mailboxes</h3><p className="text-sm text-secondary">Mail sent to an address appears in the list, and replies go out from it. A new address that receives mail is added automatically.</p></div>
       <ul className="divide-y divide-theme text-sm">
         {mailboxes.length === 0 && <li className="py-3 text-secondary">No mailboxes yet.</li>}
         {mailboxes.map((m) => (
           <li key={m.id} className="py-2.5 flex flex-wrap items-center gap-3">
             <span className="min-w-0 flex-1"><b>{m.display_name}</b> <span className="text-secondary font-mono text-xs">{m.address}</span></span>
-            <select value={m.brand} onChange={(e) => patch(m.id, { brand: e.target.value })} aria-label={`Brand for ${m.address}`} className="input-box h-9 py-0"><option value="developa">Developa</option><option value="yourwriter">YourResearchWriter</option></select>
             <button onClick={() => patch(m.id, { status: m.status === 'active' ? 'paused' : 'active' })} className="h-9 px-3 rounded-full border border-theme hover:bg-hover text-xs">{m.status === 'active' ? 'Pause' : 'Resume'}</button>
           </li>
         ))}
       </ul>
       <form onSubmit={add} className="grid sm:grid-cols-4 gap-3 items-end">
-        <div className="sm:col-span-2"><label className="block text-xs font-medium mb-1" htmlFor="mb-a">New address</label><input id="mb-a" type="email" required value={address} onChange={(e) => setAddress(e.target.value)} placeholder="hello@developa.me" className="input-box w-full" /></div>
-        <div><label className="block text-xs font-medium mb-1" htmlFor="mb-n">Name shown</label><input id="mb-n" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Developa Support" className="input-box w-full" /></div>
-        <div className="flex gap-2"><select value={brand} onChange={(e) => setBrand(e.target.value as InboxBrand)} aria-label="Brand" className="input-box flex-1"><option value="developa">Developa</option><option value="yourwriter">YourResearchWriter</option></select><button type="submit" className="h-10 px-4 rounded-full bg-accent text-[var(--accent-foreground)] text-sm font-medium">Add</button></div>
+        <div className="sm:col-span-2"><label className="block text-xs font-medium mb-1" htmlFor="mb-a">New address</label><input id="mb-a" type="email" required value={address} onChange={(e) => setAddress(e.target.value)} placeholder="hello@yourresearchwriter.com.ng" className="input-box w-full" /></div>
+        <div><label className="block text-xs font-medium mb-1" htmlFor="mb-n">Name shown</label><input id="mb-n" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Support" className="input-box w-full" /></div>
+        <div className="flex gap-2"><button type="submit" className="h-10 px-4 rounded-full bg-accent text-[var(--accent-foreground)] text-sm font-medium">Add</button></div>
       </form>
     </div>
   );
@@ -390,15 +366,14 @@ function MacrosPanel({ macros, reload, flash }: { macros: Macro[]; reload: () =>
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
-  const [brand, setBrand] = useState<'' | InboxBrand>('');
-  const save = async (e: React.FormEvent) => { e.preventDefault(); const r = await api('/api/admin/inbox/macros', 'POST', { title, subject, body, brand: brand || null }); flash(r.ok, r.ok ? 'Saved reply added.' : (r.data.error as string) || 'Could not save.'); if (r.ok) { setTitle(''); setSubject(''); setBody(''); await reload(); } };
+  const save = async (e: React.FormEvent) => { e.preventDefault(); const r = await api('/api/admin/inbox/macros', 'POST', { title, subject, body }); flash(r.ok, r.ok ? 'Saved reply added.' : (r.data.error as string) || 'Could not save.'); if (r.ok) { setTitle(''); setSubject(''); setBody(''); await reload(); } };
   const del = async (m: Macro) => { if (!confirm(`Delete "${m.title}"?`)) return; await api(`/api/admin/inbox/macros?id=${m.id}`, 'DELETE'); await reload(); };
   return (
     <div className="g-card p-5 space-y-4">
       <div><h3 className="font-medium">Saved replies</h3><p className="text-sm text-secondary">Ready-made answers. Use <span className="font-mono">{'{{name}}'}</span> where the customer&apos;s first name should go.</p></div>
-      <ul className="divide-y divide-theme text-sm max-h-56 overflow-y-auto">{macros.map((m) => <li key={m.id} className="py-2 flex items-center gap-3"><span className="min-w-0 flex-1 truncate"><b>{m.title}</b> <span className="text-secondary">· {m.brand ? BRANDS[m.brand].short : 'Both brands'} · {m.category}</span></span><button onClick={() => del(m)} className="text-xs text-danger hover:underline">Delete</button></li>)}</ul>
+      <ul className="divide-y divide-theme text-sm max-h-56 overflow-y-auto">{macros.map((m) => <li key={m.id} className="py-2 flex items-center gap-3"><span className="min-w-0 flex-1 truncate"><b>{m.title}</b> <span className="text-secondary">· {m.category}</span></span><button onClick={() => del(m)} className="text-xs text-danger hover:underline">Delete</button></li>)}</ul>
       <form onSubmit={save} className="grid gap-3">
-        <div className="grid sm:grid-cols-3 gap-3"><input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" className="input-box" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject (optional)" aria-label="Subject" className="input-box" /><select value={brand} onChange={(e) => setBrand(e.target.value as '' | InboxBrand)} aria-label="For which brand" className="input-box"><option value="">Both brands</option><option value="developa">Developa only</option><option value="yourwriter">YourResearchWriter only</option></select></div>
+        <div className="grid sm:grid-cols-2 gap-3"><input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" className="input-box" /><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject (optional)" aria-label="Subject" className="input-box" /></div>
         <textarea required rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Hello {{name}}, …" aria-label="Reply text" className="input-box w-full" />
         <button type="submit" className="h-10 px-5 rounded-full bg-accent text-[var(--accent-foreground)] text-sm font-medium w-fit">Save reply</button>
       </form>

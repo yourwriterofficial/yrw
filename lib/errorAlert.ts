@@ -38,13 +38,13 @@ export async function reportServerError(
     sentAt.push(now);
     if (seen.size > 500) seen.clear();
 
-    const to = process.env.ERROR_ALERT_TO || 'support@developa.me';
+    const to = process.env.ERROR_ALERT_TO || process.env.ADMIN_EMAIL || 'yourwriterofficial@gmail.com';
     const { sendSystemEmail } = await import('./emailService');
     const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const stack = String(e?.stack || '').split('\n').slice(0, 6).join('\n');
     await sendSystemEmail({
       to,
-      subject: `[Developa error] ${message.slice(0, 90)}`,
+      subject: `[YourResearchWriter error] ${message.slice(0, 90)}`,
       html:
         `<h2>Something failed on the server</h2>` +
         `<p><strong>${esc(message)}</strong></p>` +

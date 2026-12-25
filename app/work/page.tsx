@@ -75,9 +75,6 @@ export default function WorkPage() {
               </Reveal>
             ))}
           </div>
-          <p className="mt-14 text-secondary">
-            Also ours: <a href="https://developa.me" target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-4">developa.me</a>, a store builder for Nigerian sellers.
-          </p>
         </div>
       </section>
 

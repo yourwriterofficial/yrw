@@ -11,8 +11,8 @@ const supabase = createClient(
 );
 
 /**
- * Every email sent to a developa.me or yourresearchwriter.com.ng address arrives here from the Cloudflare email worker.
- * It is filed into the shared support inbox (/admin/inbox), under the brand of the address it was sent to.
+ * Every email sent to a yourresearchwriter.com.ng address arrives here from the Cloudflare email worker.
+ * It is filed into the shared support inbox (/admin/inbox).
  * Until the inbox migration is applied it falls back to the old behaviour: a log line and an alert to the admins.
  */
 export async function POST(req: NextRequest) {

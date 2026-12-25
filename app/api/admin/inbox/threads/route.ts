@@ -4,7 +4,7 @@ import { adminOnly, failure } from '../_util';
 
 export const dynamic = 'force-dynamic';
 
-/** The conversation list, with how many need attention for each brand. */
+/** The conversation list, with how many need attention. */
 export async function GET(request: Request) {
   const a = await adminOnly();
   if (!a.ok) return a.res;
@@ -17,7 +17,6 @@ export async function GET(request: Request) {
     const assigned = u.get('assignedTo');
     const [threads, summary] = await Promise.all([
       listThreads({
-        brand: u.get('brand') || 'all',
         status: u.get('status') || undefined,
         mailboxId: u.get('mailboxId') || undefined,
         assignedTo: assigned === 'me' ? a.g.email : assigned || undefined,

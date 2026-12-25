@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const a = await adminOnly();
   if (!a.ok) return a.res;
   try {
-    return NextResponse.json({ macros: await getMacros(new URL(request.url).searchParams.get('brand') || undefined) });
+    return NextResponse.json({ macros: await getMacros() });
   } catch (err) {
     return failure(err, 'Could not load saved replies.');
   }
@@ -20,7 +20,6 @@ const schema = z.object({
   title: z.string().trim().min(2).max(120),
   subject: z.string().trim().max(250).optional(),
   body: z.string().trim().min(2).max(8000),
-  brand: z.enum(['developa', 'yourwriter']).nullable().optional(),
   category: z.string().trim().max(40).optional(),
 });
 

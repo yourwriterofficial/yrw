@@ -1,6 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { resolvePublicOrigin } from '@/lib/edgeHost'
 
 // Single canonical Content-Security-Policy. The browser is only ever asked to
 // talk to our own origin and Supabase (REST + realtime websockets). Paystack,
@@ -50,7 +49,7 @@ export default async function proxy(request: NextRequest) {
     }
   )
 
-  const { origin: publicOrigin } = resolvePublicOrigin(request.headers, request.url)
+  const publicOrigin = new URL(request.url).origin
 
   let user: { id: string; email?: string } | null = null
   if (typeof supabase.auth.getClaims === 'function') {

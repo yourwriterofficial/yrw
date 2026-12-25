@@ -4,18 +4,18 @@ import { sendSystemEmail } from '@/lib/emailService';
 import { emailShell } from '@/lib/emailTemplates';
 import { notifyAdmins } from '@/lib/notify';
 import { siteUrl } from '@/lib/siteUrl';
-import { BRANDS, brandOfAddress, type InboxBrand } from '@/lib/inboxBrands';
+
+const BRAND = 'yourwriter'; // the only value the database now holds
+const NAME = 'YourResearchWriter';
 
 /**
- * The shared support inbox for developa.me and YourResearchWriter.
- * Every mailbox has a brand; every thread inherits it, so each message is clearly "for Developa" or "for
- * YourResearchWriter". Incoming mail arrives from the Cloudflare email worker (see app/api/email/inbound).
+ * The YourResearchWriter support inbox. Incoming mail arrives from the Cloudflare email worker (see app/api/email/inbound).
  * Server only. Tables come from migration 20261115050000_shared_support_inbox.sql.
  */
 
-export interface Mailbox { id: string; address: string; display_name: string; brand: InboxBrand; status: 'active' | 'paused' }
+export interface Mailbox { id: string; address: string; display_name: string; status: 'active' | 'paused' }
 export interface Thread {
-  id: string; ref_code: string; mailbox_id: string; brand: InboxBrand; subject: string; customer_email: string; customer_name: string | null;
+  id: string; ref_code: string; mailbox_id: string; subject: string; customer_email: string; customer_name: string | null;
   status: 'open' | 'pending' | 'resolved' | 'spam'; priority: 'low' | 'normal' | 'high' | 'urgent'; assigned_to: string | null;
   starred: boolean; unread: boolean; first_response_at: string | null; last_message_at: string; created_at: string;
 }
@@ -87,37 +87,33 @@ const newRef = () => 'T-' + randomBytes(3).toString('hex').toUpperCase();
 /* ----------------------------------------------------------------------------- mailboxes */
 
 export async function getMailboxes(): Promise<Mailbox[]> {
-  const data = guard(await supabaseAdmin.from('inbox_mailboxes').select('*').order('brand').order('address'));
+  const data = guard(await supabaseAdmin.from('inbox_mailboxes').select('*').order('address'));
   return (data || []) as Mailbox[];
 }
 
-export async function addMailbox(address: string, displayName: string, brand: InboxBrand): Promise<Mailbox> {
+export async function addMailbox(address: string, displayName: string): Promise<Mailbox> {
   const a = address.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)) throw new Error('Enter a full email address.');
-  const data = guard(await supabaseAdmin.from('inbox_mailboxes').upsert({ address: a, display_name: displayName.trim() || BRANDS[brand].label, brand, updated_at: new Date().toISOString() }, { onConflict: 'address' }).select('*').single());
+  const data = guard(await supabaseAdmin.from('inbox_mailboxes').upsert({ address: a, display_name: displayName.trim() || NAME, brand: BRAND, updated_at: new Date().toISOString() }, { onConflict: 'address' }).select('*').single());
   return data as Mailbox;
 }
 
-export async function updateMailbox(id: string, patch: { display_name?: string; brand?: InboxBrand; status?: 'active' | 'paused' }) {
+export async function updateMailbox(id: string, patch: { display_name?: string; status?: 'active' | 'paused' }) {
   const upd: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.display_name !== undefined) upd.display_name = patch.display_name.trim();
-  if (patch.brand) upd.brand = patch.brand;
   if (patch.status) upd.status = patch.status;
   guard(await supabaseAdmin.from('inbox_mailboxes').update(upd).eq('id', id).select('id').maybeSingle());
-  // Keep the brand on existing threads in step with their mailbox.
-  if (patch.brand) await supabaseAdmin.from('inbox_threads').update({ brand: patch.brand }).eq('mailbox_id', id);
 }
 
-/** Finds the mailbox a message was sent to. An unknown address is added automatically, with the brand taken from its domain. */
+/** Finds the mailbox a message was sent to. An unknown address is added automatically. */
 async function mailboxFor(toAddress: string): Promise<Mailbox> {
   const addr = toAddress.trim().toLowerCase();
   const found = guard(await supabaseAdmin.from('inbox_mailboxes').select('*').eq('address', addr).maybeSingle());
   if (found) return found as Mailbox;
-  const brand = brandOfAddress(addr);
-  if (addr.includes('@')) return addMailbox(addr, BRANDS[brand].label, brand);
-  const first = guard(await supabaseAdmin.from('inbox_mailboxes').select('*').eq('brand', 'yourwriter').limit(1).maybeSingle());
+  if (addr.includes('@')) return addMailbox(addr, NAME);
+  const first = guard(await supabaseAdmin.from('inbox_mailboxes').select('*').limit(1).maybeSingle());
   if (first) return first as Mailbox;
-  return addMailbox('inbox@yourresearchwriter.com.ng', 'YourResearchWriter', 'yourwriter');
+  return addMailbox('inbox@yourresearchwriter.com.ng', NAME);
 }
 
 /* ----------------------------------------------------------------------------- receiving */
@@ -125,9 +121,17 @@ async function mailboxFor(toAddress: string): Promise<Mailbox> {
 export interface InboundPayload {
   to?: string; from?: string; fromName?: string; from_name?: string; subject?: string; text?: string; body_text?: string;
   html?: string; body_html?: string; rawBody?: string; messageId?: string; message_id?: string; inReplyTo?: string; in_reply_to?: string;
+  autoSubmitted?: string;
 }
 
-export async function ingestInbound(body: InboundPayload): Promise<{ success: boolean; thread_id: string; message_id: string; brand: InboxBrand; duplicate?: boolean }> {
+/** Mail that must never open or reopen a conversation: bounces, auto-replies and our own sending addresses. */
+export function isAutomatedMail(from: string, subject: string, autoSubmitted?: string): boolean {
+  if (/^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|bounces?)([+._=-].*)?@/i.test(from)) return true;
+  if (autoSubmitted && autoSubmitted.trim().toLowerCase() !== 'no') return true;
+  return /^(automatic reply|auto(matic)?[- ]?reply|out of office|undeliverable|delivery status notification)/i.test(subject.trim());
+}
+
+export async function ingestInbound(body: InboundPayload): Promise<{ success: boolean; thread_id?: string; message_id?: string; duplicate?: boolean; skipped?: string }> {
   const to = (body.to || '').trim().toLowerCase();
   let from = (body.from || '').trim().toLowerCase();
   let subject = decodeMimeWords((body.subject || '(No subject)').trim());
@@ -163,6 +167,8 @@ export async function ingestInbound(body: InboundPayload): Promise<{ success: bo
   else if (text && /<[a-z!][\s\S]*>/i.test(text)) { if (!html) html = text; text = htmlToText(text); }
   if (!from) throw new Error("Missing sender address ('from').");
   if (!name) name = from.split('@')[0];
+  const autoSubmitted = body.autoSubmitted || body.rawBody?.match(/^Auto-Submitted:\s*([^\r\n;]+)/im)?.[1];
+  if (isAutomatedMail(from, subject, autoSubmitted)) return { success: true, skipped: 'automated' };
 
   const messageId = body.messageId || body.message_id || null;
   const inReplyTo = body.inReplyTo || body.in_reply_to || null;
@@ -171,10 +177,10 @@ export async function ingestInbound(body: InboundPayload): Promise<{ success: bo
   // The same email must never be stored twice (the worker can retry).
   if (messageId) {
     const dup = guard(await supabaseAdmin.from('inbox_messages').select('id, thread_id').eq('message_id_header', messageId).maybeSingle());
-    if (dup) return { success: true, thread_id: dup.thread_id as string, message_id: dup.id as string, brand: mailbox.brand, duplicate: true };
+    if (dup) return { success: true, thread_id: dup.thread_id as string, message_id: dup.id as string, duplicate: true };
   }
   const recent = guard(await supabaseAdmin.from('inbox_messages').select('id, thread_id').eq('direction', 'inbound').eq('from_address', from).eq('subject', subject).gte('created_at', new Date(Date.now() - 60_000).toISOString()).limit(1).maybeSingle());
-  if (recent) return { success: true, thread_id: recent.thread_id as string, message_id: recent.id as string, brand: mailbox.brand, duplicate: true };
+  if (recent) return { success: true, thread_id: recent.thread_id as string, message_id: recent.id as string, duplicate: true };
 
   // Which conversation does this belong to? 1) the reference code in the subject, 2) the message it replies to, 3) same sender and subject recently.
   let threadId: string | null = null;
@@ -193,7 +199,7 @@ export async function ingestInbound(body: InboundPayload): Promise<{ success: bo
     // A new message reopens a finished conversation and marks it unread.
     await supabaseAdmin.from('inbox_threads').update({ unread: true, last_message_at: now, updated_at: now, status: 'open' }).eq('id', threadId).neq('status', 'spam');
   } else {
-    const created = guard(await supabaseAdmin.from('inbox_threads').insert({ ref_code: newRef(), mailbox_id: mailbox.id, brand: mailbox.brand, subject: cleanSubject(subject) || '(No subject)', customer_email: from, customer_name: name, last_message_at: now }).select('id').single());
+    const created = guard(await supabaseAdmin.from('inbox_threads').insert({ ref_code: newRef(), mailbox_id: mailbox.id, brand: BRAND, subject: cleanSubject(subject) || '(No subject)', customer_email: from, customer_name: name, last_message_at: now }).select('id').single());
     threadId = created!.id as string;
   }
 
@@ -202,7 +208,7 @@ export async function ingestInbound(body: InboundPayload): Promise<{ success: bo
     subject, body_text: text.slice(0, 60000), body_html: html ? html.slice(0, 200000) : null, message_id_header: messageId, in_reply_to_header: inReplyTo,
   }).select('id').single());
 
-  const label = BRANDS[mailbox.brand].label;
+  const label = NAME;
   await notifyAdmins({
     title: `[${label}] New email from ${name}`,
     message: `${subject}\n${text.slice(0, 160)}`,
@@ -210,14 +216,13 @@ export async function ingestInbound(body: InboundPayload): Promise<{ success: bo
     link: '/admin/inbox',
   }).catch(() => undefined);
 
-  return { success: true, thread_id: threadId, message_id: msg!.id as string, brand: mailbox.brand };
+  return { success: true, thread_id: threadId, message_id: msg!.id as string };
 }
 
 /* ----------------------------------------------------------------------------- reading */
 
-export async function listThreads(f: { brand?: string; status?: string; mailboxId?: string; assignedTo?: string; q?: string; unread?: boolean; limit?: number }) {
+export async function listThreads(f: { status?: string; mailboxId?: string; assignedTo?: string; q?: string; unread?: boolean; limit?: number }) {
   let q = supabaseAdmin.from('inbox_threads').select('*').order('last_message_at', { ascending: false }).limit(Math.min(f.limit || 100, 300));
-  if (f.brand && f.brand !== 'all') q = q.eq('brand', f.brand);
   if (f.status && f.status !== 'all') q = q.eq('status', f.status); else q = q.neq('status', 'spam');
   if (f.mailboxId && f.mailboxId !== 'all') q = q.eq('mailbox_id', f.mailboxId);
   if (f.assignedTo) q = q.eq('assigned_to', f.assignedTo);
@@ -237,15 +242,10 @@ export async function listThreads(f: { brand?: string; status?: string; mailboxI
   return threads.map((t) => ({ ...t, preview: preview.get(t.id)?.text || '', last_direction: preview.get(t.id)?.direction || 'inbound' }));
 }
 
-/** How many conversations need attention, per brand. */
+/** How many conversations need attention. */
 export async function counts() {
-  const rows = (guard(await supabaseAdmin.from('inbox_threads').select('brand, status, unread').in('status', ['open', 'pending'])) || []) as { brand: InboxBrand; status: string; unread: boolean }[];
-  const out = { total: 0, unread: 0, developa: { open: 0, unread: 0 }, yourwriter: { open: 0, unread: 0 } };
-  for (const r of rows) {
-    out.total++; out.unread += r.unread ? 1 : 0;
-    out[r.brand].open++; out[r.brand].unread += r.unread ? 1 : 0;
-  }
-  return out;
+  const rows = (guard(await supabaseAdmin.from('inbox_threads').select('unread').in('status', ['open', 'pending'])) || []) as { unread: boolean }[];
+  return { total: rows.length, unread: rows.filter((r) => r.unread).length };
 }
 
 export async function getThread(id: string) {
@@ -290,13 +290,12 @@ export async function addNote(threadId: string, authorEmail: string, authorName:
   return guard(await supabaseAdmin.from('inbox_notes').insert({ thread_id: threadId, author_email: authorEmail, author_name: authorName, content: content.slice(0, 4000) }).select('*').single());
 }
 
-export async function getMacros(brand?: string) {
+export async function getMacros() {
   let q = supabaseAdmin.from('inbox_macros').select('*').order('category').order('title');
-  if (brand === 'developa' || brand === 'yourwriter') q = q.or(`brand.is.null,brand.eq.${brand}`);
   return guard(await q) || [];
 }
-export async function saveMacro(m: { id?: string; title: string; subject?: string; body: string; brand?: string | null; category?: string }, by: string) {
-  const row = { title: m.title.trim().slice(0, 120), subject: m.subject?.trim() || null, body: m.body.slice(0, 8000), brand: m.brand === 'developa' || m.brand === 'yourwriter' ? m.brand : null, category: (m.category || 'General').slice(0, 40), created_by: by };
+export async function saveMacro(m: { id?: string; title: string; subject?: string; body: string; category?: string }, by: string) {
+  const row = { title: m.title.trim().slice(0, 120), subject: m.subject?.trim() || null, body: m.body.slice(0, 8000), category: (m.category || 'General').slice(0, 40), created_by: by };
   if (m.id) return guard(await supabaseAdmin.from('inbox_macros').update(row).eq('id', m.id).select('*').single());
   return guard(await supabaseAdmin.from('inbox_macros').insert(row).select('*').single());
 }
@@ -314,7 +313,6 @@ export async function sendReply(p: {
   const mailbox = guard(await supabaseAdmin.from('inbox_mailboxes').select('*').eq('id', p.mailbox_id).maybeSingle()) as Mailbox | null;
   if (!mailbox) throw new Error('Mailbox not found.');
   if (mailbox.status === 'paused') throw new Error('This mailbox is paused, so it cannot send.');
-  const brand = BRANDS[mailbox.brand];
 
   // The same message sent twice within 15 seconds is sent once.
   const recent = guard(await supabaseAdmin.from('inbox_messages').select('id, thread_id, provider_id').eq('direction', 'outbound').eq('mailbox_id', mailbox.id).contains('to_addresses', [to]).eq('subject', p.subject).gte('created_at', new Date(Date.now() - 15_000).toISOString()).limit(1).maybeSingle());
@@ -324,12 +322,12 @@ export async function sendReply(p: {
   let thread: Thread | null = null;
   if (p.thread_id) thread = guard(await supabaseAdmin.from('inbox_threads').select('*').eq('id', p.thread_id).maybeSingle()) as Thread | null;
   if (!thread) {
-    thread = guard(await supabaseAdmin.from('inbox_threads').insert({ ref_code: newRef(), mailbox_id: mailbox.id, brand: mailbox.brand, subject: cleanSubject(p.subject) || p.subject, customer_email: to, customer_name: p.customer_name || null, priority: p.priority || 'normal', status: 'pending', unread: false, last_message_at: now }).select('*').single()) as Thread;
+    thread = guard(await supabaseAdmin.from('inbox_threads').insert({ ref_code: newRef(), mailbox_id: mailbox.id, brand: BRAND, subject: cleanSubject(p.subject) || p.subject, customer_email: to, customer_name: p.customer_name || null, priority: p.priority || 'normal', status: 'pending', unread: false, last_message_at: now }).select('*').single()) as Thread;
   }
 
   // The reference code in the subject lets the customer's reply find this conversation again.
   const subject = /\[T-[A-F0-9]{6}\]/i.test(p.subject) ? p.subject : `${p.subject.trim()} [${thread.ref_code}]`;
-  const html = emailShell(textToHtml(p.body) + `<!-- inbox_thread:${thread.id} -->`, undefined, undefined, brand.shell);
+  const html = emailShell(textToHtml(p.body) + `<!-- inbox_thread:${thread.id} -->`);
   const result = await sendSystemEmail({
     to, subject, html, text: p.body,
     from: `${mailbox.display_name} <${mailbox.address}>`, fromName: mailbox.display_name, replyTo: mailbox.address,
