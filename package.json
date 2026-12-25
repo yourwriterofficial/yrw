@@ -9,7 +9,8 @@
     "preview:cloudflare": "opennextjs-cloudflare preview",
     "deploy:cloudflare": "node scripts/build-cloudflare.mjs && wrangler deploy",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test test/"
   },
   "dependencies": {
     "@floating-ui/react": "^0.27.19",

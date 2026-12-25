@@ -459,6 +459,8 @@ textarea:focus-visible {
 .topbar-safe { padding-top: calc(1rem + var(--safe-t)); }
 .dropdown-top-safe { top: calc(73px + var(--safe-t)); }
 .fab-bottom-safe { bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
+/* The public WhatsApp button covers controls (such as Send) in the admin area. */
+body:has([data-admin]) .fab-bottom-safe { display: none; }
 
 /* PWA standalone scroll discipline */
 @supports (-webkit-touch-callout: none) {

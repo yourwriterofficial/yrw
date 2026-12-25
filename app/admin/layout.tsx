@@ -87,13 +87,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   });
 
   return (
-    <div className="paper min-h-screen md:flex">
-      <aside className="hidden md:flex flex-col w-64 shrink-0 border-r border-theme h-screen sticky top-0 p-6">
+    <div data-admin className="paper min-h-screen md:flex">
+      <aside className="hidden md:flex flex-col w-64 shrink-0 border-r border-theme h-dvh overflow-y-auto sticky top-0 p-6 [@media(max-height:520px)]:p-3">
         <Link href="/admin" className="serif text-xl font-semibold leading-tight">
           YourResearchWriter
           <span className="block text-[11px] font-sans tracking-[0.2em] uppercase text-accent mt-1">YRW Innovative Systems</span>
         </Link>
-        <nav className="mt-10 flex flex-col gap-1 flex-1">{links}</nav>
+        <nav className="mt-10 [@media(max-height:520px)]:mt-3 flex flex-col gap-1 flex-1">{links}</nav>
         <div className="border-t border-theme pt-5 space-y-3">
           <Link href="/" className="flex items-center gap-2 text-sm text-secondary hover:text-primary"><ExternalLink className="w-4 h-4" /> View public site</Link>
           <p className="text-xs text-secondary truncate">{user?.email}</p>
@@ -101,14 +101,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </aside>
 
-      <div className="md:hidden sticky top-0 z-50 bg-[var(--bg-primary)] border-b border-theme px-4 py-3 flex items-center justify-between">
+      <div className="md:hidden sticky top-0 z-50 bg-[var(--bg-primary)] border-b border-theme h-[57px] px-4 flex items-center justify-between">
         <Link href="/admin" className="serif text-lg font-semibold">YourResearchWriter</Link>
         <button type="button" onClick={() => setOpen(!open)} className="p-2 rounded-lg hover:bg-hover" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>
           {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </div>
       {open && (
-        <div className="md:hidden fixed inset-x-0 top-[57px] z-40 bg-[var(--bg-primary)] border-b border-theme p-4 flex flex-col gap-1 shadow-elevation-3">
+        <div className="md:hidden fixed inset-x-0 top-[57px] z-40 bg-[var(--bg-primary)] border-b border-theme p-4 flex flex-col gap-1 shadow-elevation-3 max-h-[calc(100dvh-57px)] overflow-y-auto">
           {links}
           <Link href="/" className="px-4 py-2.5 text-sm text-secondary">View public site</Link>
           <button type="button" onClick={signOut} className="px-4 py-2.5 text-sm text-left text-[var(--danger)] font-medium">Sign out</button>

@@ -3,7 +3,7 @@ import { isMissingRelationError, supabaseAdmin } from '@/lib/supabaseAdmin';
 import { sendSystemEmail } from '@/lib/emailService';
 import { emailShell } from '@/lib/emailTemplates';
 import { notifyAdmins } from '@/lib/notify';
-import { siteUrl } from '@/lib/siteUrl';
+import { oneLine } from '@/lib/quotes';
 
 const BRAND = 'yourwriter'; // the only value the database now holds
 const NAME = 'YourResearchWriter';
@@ -237,7 +237,7 @@ export async function listThreads(f: { status?: string; mailboxId?: string; assi
   const preview = new Map<string, { text: string; direction: string }>();
   if (ids.length) {
     const msgs = (guard(await supabaseAdmin.from('inbox_messages').select('thread_id, body_text, direction, created_at').in('thread_id', ids).order('created_at', { ascending: false }).limit(ids.length * 3)) || []) as { thread_id: string; body_text: string | null; direction: string }[];
-    for (const m of msgs) if (!preview.has(m.thread_id)) preview.set(m.thread_id, { text: (m.body_text || '').replace(/\s+/g, ' ').slice(0, 140), direction: m.direction });
+    for (const m of msgs) if (!preview.has(m.thread_id)) preview.set(m.thread_id, { text: oneLine(m.body_text), direction: m.direction });
   }
   return threads.map((t) => ({ ...t, preview: preview.get(t.id)?.text || '', last_direction: preview.get(t.id)?.direction || 'inbound' }));
 }
@@ -291,7 +291,7 @@ export async function addNote(threadId: string, authorEmail: string, authorName:
 }
 
 export async function getMacros() {
-  let q = supabaseAdmin.from('inbox_macros').select('*').order('category').order('title');
+  const q = supabaseAdmin.from('inbox_macros').select('*').order('category').order('title');
   return guard(await q) || [];
 }
 export async function saveMacro(m: { id?: string; title: string; subject?: string; body: string; category?: string }, by: string) {
