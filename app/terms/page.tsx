@@ -11,12 +11,12 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of Service"
-      updated="10 December 2026"
+      updated="26 December 2026"
       intro="These terms apply to work agreed with YRW Innovative Systems, trading as YourResearchWriter. The scope, price and timeline of each project are confirmed in writing and on the invoice before work begins."
     >
       <section>
         <h2>Quotes and invoices</h2>
-        <p>Every project starts with a written scope and price. Invoices are issued in Nigerian Naira and are payable by bank transfer using the details shown on the invoice. A receipt is issued once payment is confirmed.</p>
+        <p>Every project starts with a written scope and price. Each invoice states its currency (Nigerian Naira, US dollars, USDT or Bitcoin) and is payable in the ways shown on it, which may include card, bank transfer or crypto. Online payments are processed by Paystack or Paymonetra. Crypto transfers cannot be reversed, so check the address and network before you send. A receipt is issued once payment is confirmed.</p>
       </section>
       <section>
         <h2>Delivery and revisions</h2>
