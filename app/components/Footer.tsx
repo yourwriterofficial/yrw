@@ -9,7 +9,7 @@ export default function Footer() {
           <div>
             <div className="serif text-xl font-semibold">YourResearchWriter</div>
             <p className="text-xs text-secondary mt-2 max-w-xs leading-relaxed">
-              Research, writing and software by YRW Innovative Systems, for clients across Nigeria and beyond.
+              Writing, editing and research by YRW Innovative Systems, for clients across Nigeria and beyond.
             </p>
           </div>
           <div className="text-sm text-secondary space-y-1">

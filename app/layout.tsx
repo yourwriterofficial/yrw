@@ -23,7 +23,6 @@ export const viewport: Viewport = {
   themeColor: "#f5f0e6",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
 };
 
@@ -33,14 +32,14 @@ export function generateMetadata(): Metadata {
   return {
     metadataBase: new URL(SITE),
     title: {
-      default: "YourResearchWriter | Research, Writing & Software Portfolio",
+      default: "YourResearchWriter | Writing, Editing & Research Help",
       template: "%s | YourResearchWriter",
     },
     description:
-      "Research and academic writing, data analysis, content, CVs and custom software. A portfolio of services from YourResearchWriter.",
+      "Editing, proofreading, research and data analysis help for theses and projects, plus content writing and CVs.",
     keywords: [
       "research writing", "academic writing", "dissertation help", "thesis writing",
-      "content writing", "resume writing", "software development", "Nigeria",
+      "content writing", "resume writing", "proofreading", "Nigeria",
     ],
     manifest: "/manifest.json",
     icons: {
@@ -54,16 +53,16 @@ export function generateMetadata(): Metadata {
     openGraph: {
       type: "website",
       siteName: "YourResearchWriter",
-      title: "YourResearchWriter | Research, Writing & Software Portfolio",
+      title: "YourResearchWriter | Writing, Editing & Research Help",
       description:
-        "Research and academic writing, data analysis, content, CVs and custom software. A portfolio of services from YourResearchWriter.",
+        "Editing, proofreading, research and data analysis help for theses and projects, plus content writing and CVs.",
       url: SITE,
     },
     twitter: {
       card: "summary_large_image",
       title: "YourResearchWriter",
       description:
-        "Expert research & academic writing, content, resumes, and software development.",
+        "Writing, editing, research and data analysis help.",
     },
     appleWebApp: {
       capable: true,
@@ -97,7 +96,7 @@ export default function RootLayout({
               url: SITE,
               email: "yourwriterofficial@gmail.com",
               description:
-                "Expert research & academic writing, content, executive resumes, and full-stack software development.",
+                "Writing, editing, research and data analysis help, plus content writing and CVs.",
               areaServed: "Worldwide",
               sameAs: ["https://wa.me/2348121443666"],
             }),

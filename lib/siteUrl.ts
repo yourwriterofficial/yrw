@@ -12,5 +12,5 @@ export function siteUrl(): string {
     return base.replace(/\/$/, '');
   }
 
-  return 'https://yourresearchwriter.com.ng';
+  return 'https://www.yourresearchwriter.com.ng';
 }
