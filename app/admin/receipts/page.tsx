@@ -9,8 +9,8 @@ import Button from '@/app/components/ui/Button';
 import { EmptyState } from '@/app/components/ui/EmptyState';
 import { showToast } from '@/app/components/ui/Toast';
 import type { CustomInvoice } from '@/lib/types';
+import { CURRENCIES, money, round } from '@/lib/money';
 
-const naira = (n: number, c = '₦') => c + Math.round(Number(n) || 0).toLocaleString('en-NG');
 const shortDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const METHODS = ['Bank transfer', 'Cash', 'POS', 'Card', 'Other'];
 
@@ -38,6 +38,7 @@ export default function ReceiptsPage() {
   const [forWhat, setForWhat] = useState('');
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState(METHODS[0]);
+  const [currency, setCurrency] = useState('NGN');
   const [reference, setReference] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
 
@@ -56,19 +57,19 @@ export default function ReceiptsPage() {
       const ms = d.milestones || [];
       const standalone = d.invoice_number.startsWith('RCT-');
       if (standalone) {
-        out.push({ key: d.invoice_number, client: d.client_name, email: d.email, amount: d.total_amount, currency: d.currency || '₦', paidAt: ms[0]?.paid_at || d.created_at, label: d.project_title, href: `/invoice/${encodeURIComponent(d.invoice_number)}`, invoiceNumber: d.invoice_number, canEmail: !!d.email });
+        out.push({ key: d.invoice_number, client: d.client_name, email: d.email, amount: d.total_amount, currency: d.currency, paidAt: ms[0]?.paid_at || d.created_at, label: d.project_title, href: `/invoice/${encodeURIComponent(d.invoice_number)}`, invoiceNumber: d.invoice_number, canEmail: !!d.email });
         continue;
       }
       ms.forEach((m, i) => {
         if (!m.paid) return;
-        out.push({ key: `${d.invoice_number}-${i}`, client: d.client_name, email: d.email, amount: m.amount, currency: d.currency || '₦', paidAt: m.paid_at || d.updated_at, label: `${d.project_title} · ${m.name}`, href: `/invoice/${encodeURIComponent(d.invoice_number)}?payment=${i + 1}`, invoiceNumber: d.invoice_number, canEmail: false });
+        out.push({ key: `${d.invoice_number}-${i}`, client: d.client_name, email: d.email, amount: m.amount, currency: d.currency, paidAt: m.paid_at || d.updated_at, label: `${d.project_title} · ${m.name}`, href: `/invoice/${encodeURIComponent(d.invoice_number)}?payment=${i + 1}`, invoiceNumber: d.invoice_number, canEmail: false });
       });
     }
     return out.sort((a, b) => String(b.paidAt).localeCompare(String(a.paidAt)));
   }, [docs]);
 
   const create = async () => {
-    const value = Number(amount.replace(/,/g, ''));
+    const value = round(Number(amount.replace(/,/g, '')), currency);
     if (!client.trim() || !forWhat.trim() || !(value > 0)) return showToast('Add who paid, what for, and the amount.', 'error');
     setSaving(true);
     const paidAt = new Date(date + 'T12:00:00').toISOString();
@@ -83,7 +84,7 @@ export default function ReceiptsPage() {
       deliverables: [], additional_services: [], exclusions: [], timeline: [], terms: [],
       status: 'PAID',
       total_amount: value,
-      currency: '₦',
+      currency,
     });
     setSaving(false);
     if (error) return showToast(`Could not save: ${error.message}`, 'error');
@@ -110,7 +111,7 @@ export default function ReceiptsPage() {
   };
 
   return (
-    <div className="p-5 md:p-10 max-w-5xl space-y-8">
+    <div className="p-5 md:p-10 max-w-5xl mx-auto space-y-8">
       <PageHeader
         title="Receipts"
         description="Every payment you have received, and a quick way to issue a receipt for money paid outside an invoice."
@@ -123,7 +124,8 @@ export default function ReceiptsPage() {
             <div><label className={lab}>Received from</label><input className={field} value={client} onChange={(e) => setClient(e.target.value)} /></div>
             <div><label className={lab}>Email (to send it)</label><input type="email" className={field} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
             <div className="sm:col-span-2"><label className={lab}>For</label><input className={field} placeholder="e.g. Website design, final payment" value={forWhat} onChange={(e) => setForWhat(e.target.value)} /></div>
-            <div><label className={lab}>Amount (₦)</label><input inputMode="numeric" className={field} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+            <div><label className={lab}>Currency</label><select className={field} value={currency} onChange={(e) => setCurrency(e.target.value)}>{Object.entries(CURRENCIES).map(([code, c]) => <option key={code} value={code}>{c.label}</option>)}</select></div>
+            <div><label className={lab}>Amount</label><input inputMode="decimal" className={field} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
             <div><label className={lab}>Date received</label><input type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
             <div><label className={lab}>Method</label><select className={field} value={method} onChange={(e) => setMethod(e.target.value)}>{METHODS.map((m) => <option key={m}>{m}</option>)}</select></div>
             <div><label className={lab}>Reference (optional)</label><input className={field} value={reference} onChange={(e) => setReference(e.target.value)} /></div>
@@ -146,7 +148,7 @@ export default function ReceiptsPage() {
                 <p className="text-xs text-secondary truncate">{r.label}</p>
               </div>
               <div className="sm:text-right">
-                <p className="font-semibold">{naira(r.amount, r.currency)}</p>
+                <p className="font-semibold">{money(r.amount, r.currency)}</p>
                 <p className="text-xs text-secondary">{shortDate(r.paidAt)}</p>
               </div>
               <div className="flex gap-1.5">

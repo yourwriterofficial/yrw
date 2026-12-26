@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { sendSystemEmail } from '@/lib/emailService';
 import { emailTemplates } from '@/lib/emailTemplates';
 import { renderInvoicePng, renderInvoicePdf } from '@/lib/invoiceRender';
+import { money } from '@/lib/money';
 
 const WHATSAPP_NUMBER = '2348121443666';
 
@@ -57,6 +58,7 @@ export async function POST(req: Request) {
         legal_name: invoice.client_name || 'Client',
         invoice_number: invoice.invoice_number,
         total_amount: Number(invoice.total_amount || 0),
+        currency: invoice.currency,
         invoice_url: invoiceUrl,
         project_title: invoice.project_title,
         is_receipt: invoice.status === 'PAID',
@@ -82,7 +84,7 @@ export async function POST(req: Request) {
           if (signedData?.signedUrl) shareLink = signedData.signedUrl;
         }
       }
-      const msg = `Hi ${invoice.client_name || ''}, here is your ${docWord.toLowerCase()} #${invoice.invoice_number} from YRW Innovative Systems (${invoice.currency || '₦'}${Number(invoice.total_amount || 0).toLocaleString()}): ${shareLink}`;
+      const msg = `Hi ${invoice.client_name || ''}, here is your ${docWord.toLowerCase()} #${invoice.invoice_number} from YRW Innovative Systems (${money(invoice.total_amount, invoice.currency)}): ${shareLink}`;
       const phone = (invoice.phone || '').replace(/[^0-9]/g, '');
       const target = phone && phone.length >= 10 ? phone : WHATSAPP_NUMBER;
       whatsappUrl = `https://wa.me/${target}?text=${encodeURIComponent(msg)}`;

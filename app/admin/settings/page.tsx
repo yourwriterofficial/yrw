@@ -15,6 +15,9 @@ interface InvoiceDefaults {
   account_number?: string;
   developer_signature_name?: string;
   default_terms?: string[];
+  btc_address?: string;
+  usdt_address?: string;
+  usdt_network?: string;
 }
 
 const label = 'text-[10px] uppercase font-black tracking-widest text-secondary block mb-2';
@@ -41,6 +44,9 @@ export default function SettingsPage() {
       account_number: defaults.account_number,
       developer_signature_name: defaults.developer_signature_name,
       default_terms: defaults.default_terms,
+      btc_address: (defaults.btc_address || '').trim(),
+      usdt_address: (defaults.usdt_address || '').trim(),
+      usdt_network: defaults.usdt_network || 'TRC20',
       updated_at: new Date().toISOString(),
     });
     setSaving(false);
@@ -51,7 +57,7 @@ export default function SettingsPage() {
   const set = (patch: Partial<InvoiceDefaults>) => setDefaults((d) => ({ ...(d || {}), ...patch }));
 
   return (
-    <div className="p-6 md:p-10 max-w-2xl space-y-8">
+    <div className="p-6 md:p-10 max-w-2xl mx-auto space-y-8">
       <PageHeader title="Settings" description="Details that appear on every invoice and receipt." />
 
       {defaults && (
@@ -72,6 +78,22 @@ export default function SettingsPage() {
             <div>
               <label className={label}>Account number</label>
               <input className="input-box w-full" value={defaults.account_number || ''} onChange={(e) => set({ account_number: e.target.value })} />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="md:col-span-3">
+              <label className={label}>Bitcoin address (for BTC invoices)</label>
+              <input className="input-box w-full font-mono" autoComplete="off" spellCheck={false} value={defaults.btc_address || ''} onChange={(e) => set({ btc_address: e.target.value })} />
+            </div>
+            <div className="md:col-span-2">
+              <label className={label}>USDT address</label>
+              <input className="input-box w-full font-mono" autoComplete="off" spellCheck={false} value={defaults.usdt_address || ''} onChange={(e) => set({ usdt_address: e.target.value })} />
+            </div>
+            <div>
+              <label className={label}>USDT network</label>
+              <select className="input-box w-full" value={defaults.usdt_network || 'TRC20'} onChange={(e) => set({ usdt_network: e.target.value })}>
+                <option>TRC20</option><option>BEP20</option><option>ERC20</option>
+              </select>
             </div>
           </div>
           <div>

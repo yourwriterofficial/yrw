@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { FileSpreadsheet, Mail, Plus, Send } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { money, totals } from '@/lib/money';
 import PageHeader from '@/app/components/ui/PageHeader';
 import StatusBadge from '@/app/components/ui/StatusBadge';
 import Card from '@/app/components/ui/Card';
@@ -11,13 +12,13 @@ import Button from '@/app/components/ui/Button';
 import { EmptyState } from '@/app/components/ui/EmptyState';
 import { DashboardSkeleton } from '@/app/components/ui/Skeleton';
 
-const formatNaira = (amount: number) => '₦' + Math.round(amount || 0).toLocaleString('en-NG');
-
 interface InvoiceRow {
   id: string;
   invoice_number: string;
   client_name: string;
   total_amount: number;
+  currency: string;
+  milestones: { amount: number; paid?: boolean }[] | null;
   status: 'PENDING' | 'PARTIALLY_PAID' | 'PAID';
   created_at: string;
 }
@@ -32,12 +33,12 @@ export default function AdminDashboard() {
       const [{ data }, inbox] = await Promise.all([
         supabase
           .from('custom_invoices')
-          .select('id, invoice_number, client_name, total_amount, status, created_at')
+          .select('id, invoice_number, client_name, total_amount, currency, milestones, status, created_at')
           .order('created_at', { ascending: false })
           .limit(200),
         fetch('/api/admin/inbox/threads?countsOnly=1').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
-      setInvoices(((data as InvoiceRow[]) || []).filter((i) => !i.invoice_number.startsWith('RCT-')));
+      setInvoices((data as InvoiceRow[]) || []);
       setUnread(Number(inbox?.counts?.unread) || 0);
       setLoading(false);
     })();
@@ -45,20 +46,18 @@ export default function AdminDashboard() {
 
   if (loading) return <div className="p-6 md:p-10"><DashboardSkeleton /></div>;
 
-  const paid = invoices.filter((i) => i.status === 'PAID');
-  const open = invoices.filter((i) => i.status !== 'PAID');
-  const outstanding = open.reduce((s, i) => s + Number(i.total_amount || 0), 0);
-  const collected = paid.reduce((s, i) => s + Number(i.total_amount || 0), 0);
+  const bills = invoices.filter((i) => !i.invoice_number.startsWith('RCT-'));
+  const open = bills.filter((i) => i.status !== 'PAID').length;
 
   const tiles = [
-    { label: 'Invoices issued', value: String(invoices.length) },
-    { label: 'Awaiting payment', value: String(open.length), sub: formatNaira(outstanding) },
-    { label: 'Paid', value: String(paid.length), sub: formatNaira(collected) },
-    { label: 'Unread mail', value: String(unread) },
+    { label: 'Owed to you', value: totals(bills, false), sub: open === 1 ? '1 invoice open' : `${open} invoices open` },
+    { label: 'Received', value: totals(invoices, true), sub: 'All time' },
+    { label: 'Invoices', value: String(bills.length), sub: `${bills.length - open} paid in full` },
+    { label: 'Unread mail', value: String(unread), sub: 'In your inbox' },
   ];
 
   return (
-    <div className="p-5 md:p-10 max-w-5xl space-y-8">
+    <div className="p-5 md:p-10 max-w-5xl mx-auto space-y-8">
       <PageHeader
         title="Overview"
         description="What is owed, what has been paid, and what needs a reply."
@@ -74,20 +73,14 @@ export default function AdminDashboard() {
         {tiles.map((t) => (
           <Card key={t.label} className="p-5">
             <p className="text-[11px] uppercase tracking-widest text-secondary font-bold">{t.label}</p>
-            <p className="text-2xl font-bold mt-2">{t.value}</p>
+            <p className="text-xl sm:text-2xl font-bold mt-2 break-words">{t.value}</p>
             {t.sub && <p className="text-xs text-secondary mt-1">{t.sub}</p>}
           </Card>
         ))}
       </div>
 
-      <div className="grid sm:grid-cols-3 gap-3">
-        <Link href="/admin/invoices" className="flex items-center gap-3 rounded-xl border border-theme p-4 hover:bg-hover transition-colors"><FileSpreadsheet className="w-5 h-5 text-accent" /> <span className="text-sm font-semibold">Invoices</span></Link>
-        <Link href="/admin/inbox" className="flex items-center gap-3 rounded-xl border border-theme p-4 hover:bg-hover transition-colors"><Mail className="w-5 h-5 text-accent" /> <span className="text-sm font-semibold">Inbox</span></Link>
-        <Link href="/admin/email" className="flex items-center gap-3 rounded-xl border border-theme p-4 hover:bg-hover transition-colors"><Send className="w-5 h-5 text-accent" /> <span className="text-sm font-semibold">Send email</span></Link>
-      </div>
-
       <section>
-        <h2 className="text-sm font-bold uppercase tracking-widest text-secondary mb-3">Recent invoices</h2>
+        <h2 className="text-sm font-bold uppercase tracking-widest text-secondary mb-3">Recent</h2>
         {invoices.length === 0 ? (
           <EmptyState title="No invoices yet" description="Create your first invoice to get started." />
         ) : (
@@ -99,8 +92,8 @@ export default function AdminDashboard() {
                   <p className="text-xs text-secondary font-mono">{i.invoice_number}</p>
                 </div>
                 <div className="flex items-center gap-4 shrink-0">
-                  <span className="text-sm font-semibold">{formatNaira(i.total_amount)}</span>
-                  <StatusBadge status={i.status} />
+                  <span className="text-sm font-semibold">{money(i.total_amount, i.currency)}</span>
+                  <StatusBadge status={{ PAID: 'Paid', PARTIALLY_PAID: 'Part paid', PENDING: 'Unpaid' }[i.status]} />
                 </div>
               </Link>
             ))}

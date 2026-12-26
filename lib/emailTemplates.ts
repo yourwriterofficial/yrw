@@ -1,9 +1,7 @@
+import { money } from '@/lib/money';
 // lib/emailTemplates.ts
 
 const SITE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://yourresearchwriter.com.ng';
-
-const formatNaira = (amount: number) =>
-  `₦${amount.toLocaleString('en-NG')}`;
 
 // High-End Professional Base HTML Template
 // Table-based layout with explicit widths/bgcolor attributes so it degrades
@@ -214,11 +212,11 @@ export const ctaButton = (text: string, url: string) => `
 
 export const emailTemplates = {
   // Client: Order confirmation (immediately after submission)
-  invoiceIssued: (data: { legal_name: string; invoice_number: string; total_amount: number; invoice_url: string; project_title?: string; is_receipt?: boolean }) => ({
+  invoiceIssued: (data: { legal_name: string; invoice_number: string; total_amount: number; currency?: string | null; invoice_url: string; project_title?: string; is_receipt?: boolean }) => ({
     subject: `${data.is_receipt ? 'Receipt' : 'Invoice'} ${data.invoice_number} from YRW Innovative Systems`,
     html: baseLayout(`
       <h1>${data.is_receipt ? 'Payment received, thank you' : 'Your invoice is ready'}</h1>
-      <p>Dear ${data.legal_name}, ${data.is_receipt ? `here is your receipt <strong>#${data.invoice_number}</strong>` : `invoice <strong>#${data.invoice_number}</strong>`} for ${formatNaira(data.total_amount)}${data.project_title ? ` (${data.project_title})` : ''}.</p>
+      <p>Dear ${data.legal_name}, ${data.is_receipt ? `here is your receipt <strong>#${data.invoice_number}</strong>` : `invoice <strong>#${data.invoice_number}</strong>`} for ${money(data.total_amount, data.currency)}${data.project_title ? ` (${data.project_title})` : ''}.</p>
       ${ctaButton(data.is_receipt ? 'View receipt' : 'View invoice', data.invoice_url)}
     `),
   }),

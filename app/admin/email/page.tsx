@@ -47,7 +47,7 @@ export default function SendEmailPage() {
   };
 
   return (
-    <div className="p-6 md:p-10 max-w-2xl">
+    <div className="p-6 md:p-10 max-w-2xl mx-auto">
       <PageHeader title="Send email" description="Write a message and send it from your site address." />
       <Card className="p-6">
         <form onSubmit={send} className="space-y-4">

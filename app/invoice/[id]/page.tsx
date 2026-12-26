@@ -1,8 +1,9 @@
 'use client';
 
-import React, { Suspense, useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { money, round, type PayTo } from '@/lib/money';
 
 interface Milestone {
   name: string;
@@ -30,14 +31,22 @@ interface Invoice {
   timeline: { phase: string; weeks: string; deliverables: string }[];
   exclusions: string[];
   terms: string[];
-  payment_details?: { bank_name?: string; account_name?: string; account_number?: string } | null;
+  payment_details?: PayTo | null;
+  currency?: string | null;
   total_amount: number;
   milestones: Milestone[];
   status: 'PENDING' | 'PARTIALLY_PAID' | 'PAID';
   created_at: string;
 }
 
-const naira = (n: number) => '₦' + Math.round(n || 0).toLocaleString('en-NG');
+// How each way of paying online reads on the page.
+const WAYS = {
+  card: ['by card', 'Card, bank or USSD on a secure payment page.'],
+  transfer: ['by bank transfer', 'A one-time account number from Paymonetra. Confirms itself.'],
+  usdt: ['in USDT', 'Handled by Paymonetra and confirmed automatically.'],
+} as const;
+type Way = keyof typeof WAYS;
+
 const dateOf = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 function InvoiceDocument() {
@@ -50,6 +59,47 @@ function InvoiceDocument() {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [contactEmail, setContactEmail] = useState('yourwriterofficial@gmail.com');
   const [error, setError] = useState('');
+  const [methods, setMethods] = useState<Way[]>([]);
+  const [paying, setPaying] = useState(false);
+  // Where an earlier payment stands, after coming back from the payment page.
+  const [status, setStatus] = useState<'' | 'checking' | 'paid' | 'waiting' | 'unreachable'>('');
+  const [failedWay, setFailedWay] = useState<Way | null>(null);
+  const starting = useRef(false);
+
+  // Asks whether an earlier payment went through. Safe to repeat: it never charges.
+  // Returns true when another payment should not be started: paid, or we could not tell.
+  const settle = useCallback(async () => {
+    const base = `/api/invoice/${encodeURIComponent(invoiceNumber)}`;
+    setStatus('checking');
+    try {
+      const check = await fetch(`${base}/check`, { method: 'POST' });
+      if (!check.ok) throw new Error();
+      if (!(await check.json()).paid) {
+        setStatus('waiting');
+        return false;
+      }
+      const fresh = await (await fetch(base)).json();
+      setInvoice(fresh.invoice);
+      setMethods(fresh.methods || []);
+      setStatus('paid');
+      return true;
+    } catch {
+      setStatus('unreachable');
+      return true;
+    }
+  }, [invoiceNumber]);
+
+  // Back from the payment page can restore this page from cache with its buttons still locked.
+  useEffect(() => {
+    const show = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      starting.current = false;
+      setPaying(false);
+      void settle();
+    };
+    window.addEventListener('pageshow', show);
+    return () => window.removeEventListener('pageshow', show);
+  }, [settle]);
 
   useEffect(() => {
     if (!invoiceNumber) return;
@@ -60,14 +110,19 @@ function InvoiceDocument() {
         const res = await fetch(`/api/invoice/${encodeURIComponent(invoiceNumber)}`);
         const json = await res.json();
         if (!res.ok || !json.invoice) setError('Invoice not found.');
-        else setInvoice(json.invoice);
+        else {
+          setInvoice(json.invoice);
+          setMethods(json.methods || []);
+          // Back from the payment page, or paid earlier without returning: ask, then reload.
+          if (json.waiting) void settle();
+        }
       } catch {
         setError('We could not load this invoice.');
       } finally {
         setLoading(false);
       }
     })();
-  }, [invoiceNumber]);
+  }, [invoiceNumber, settle]);
 
   if (loading) return <div className="paper min-h-screen flex items-center justify-center text-secondary text-sm">Loading…</div>;
 
@@ -76,7 +131,7 @@ function InvoiceDocument() {
       <div className="paper min-h-screen flex flex-col items-center justify-center text-center p-6">
         <h1 className="serif text-3xl font-semibold">Document not found</h1>
         <p className="text-secondary text-sm mt-2 max-w-sm">The link may be wrong, or the document was removed.</p>
-        <button onClick={() => router.push('/')} className="mt-5 text-accent font-semibold hover:underline text-sm">Go to the home page</button>
+        <button onClick={() => router.push('/')} className="min-h-11 mt-5 text-accent font-semibold hover:underline text-sm">Go to the home page</button>
       </div>
     );
   }
@@ -88,9 +143,31 @@ function InvoiceDocument() {
   const isReceipt = !!single || fullyPaid;
   const nextUnpaid = milestones.findIndex((m) => !m.paid);
   const paidTotal = milestones.filter((m) => m.paid).reduce((s, m) => s + Number(m.amount), 0);
-  const balance = Math.max(0, Number(invoice.total_amount) - paidTotal);
+  const balance = Math.max(0, round(Number(invoice.total_amount) - paidTotal, invoice.currency));
+  const cash = (n: number) => money(n, invoice.currency);
+  const pay = async (method: Way, checkFirst = false) => {
+    if (starting.current) return;
+    starting.current = true;
+    setPaying(true);
+    setError('');
+    setFailedWay(null);
+    // Switching method after a failure: an earlier attempt may already have been paid.
+    if (checkFirst && (await settle())) {
+      starting.current = false;
+      setPaying(false);
+      return;
+    }
+    const res = await fetch(`/api/invoice/${encodeURIComponent(invoice.invoice_number)}/pay`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ method }) }).catch(() => null);
+    const json = (await res?.json().catch(() => null)) || {};
+    // Buttons stay locked while the payment page opens.
+    if (res?.ok && json.url) return window.location.assign(json.url);
+    setError(json.error || 'Could not reach the payment page, so you have not been charged. Check your connection and try again.');
+    setFailedWay(method);
+    starting.current = false;
+    setPaying(false);
+  };
   const bank = invoice.payment_details;
-  const headline = single ? naira(single.amount) : isReceipt ? naira(invoice.total_amount) : naira(balance);
+  const headline = single ? cash(single.amount) : isReceipt ? cash(invoice.total_amount) : cash(balance);
   const rows = single ? [single] : milestones;
 
   const k = 'text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500';
@@ -99,8 +176,8 @@ function InvoiceDocument() {
   return (
     <div className="paper min-h-screen py-8 px-4 print:bg-white print:p-0">
       <div className="max-w-3xl mx-auto mb-4 flex items-center justify-between print:hidden">
-        <button onClick={() => window.history.back()} className="text-sm text-secondary hover:text-primary">← Back</button>
-        <button onClick={() => window.print()} className="text-sm font-semibold rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] px-5 py-2.5 hover:bg-[var(--accent-hover)]">
+        <button onClick={() => window.history.back()} className="min-h-11 pr-3 text-sm text-secondary hover:text-primary">← Back</button>
+        <button onClick={() => window.print()} className="min-h-11 text-sm font-semibold rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] px-5 py-2.5 hover:bg-[var(--accent-hover)]">
           Print or save as PDF
         </button>
       </div>
@@ -198,7 +275,29 @@ function InvoiceDocument() {
 
         <section className={`mt-8 pt-6 ${rule}`}>
           <p className={k}>{single ? 'Payment' : 'Payments'}</p>
-          {error && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md p-3 mt-3 print:hidden" role="alert">{error}</p>}
+          {status && (
+            <div role="status" className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-neutral-800 print:hidden">
+              <p>
+                {status === 'checking' ? 'Checking your payment…'
+                  : status === 'paid' ? 'Payment confirmed. Thank you.'
+                  : status === 'unreachable' ? 'We could not check your payment just now. If you were charged, do not pay again.'
+                  : 'A payment was started but is not confirmed yet. If you were charged, do not pay again: check again in a few minutes.'}
+              </p>
+              {(status === 'waiting' || status === 'unreachable') && (
+                <button type="button" onClick={() => void settle()} className="mt-2 min-h-11 rounded-full border border-neutral-300 bg-white px-5 text-sm font-semibold">Check again</button>
+              )}
+            </div>
+          )}
+          {error && (
+            <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md p-3 mt-3 print:hidden" role="alert">
+              <p>{error}</p>
+              {failedWay && nextUnpaid >= 0 && methods.filter((way) => way !== failedWay).map((way) => (
+                <button key={way} type="button" onClick={() => void pay(way, true)} disabled={paying} className="mt-2 mr-2 min-h-11 rounded-full border border-red-300 bg-white px-5 text-sm font-semibold disabled:opacity-50">
+                  Pay {cash(milestones[nextUnpaid].amount)} {WAYS[way][0]}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="mt-3 divide-y divide-neutral-200 border-y border-neutral-200">
             {rows.map((m, i) => {
               const n = single ? payIdx + 1 : i + 1;
@@ -211,7 +310,7 @@ function InvoiceDocument() {
                     {m.paid && m.paid_at && <p className="text-xs text-neutral-500 mt-0.5">Paid on {dateOf(m.paid_at)}{m.tx_ref ? ` · Ref ${m.tx_ref}` : ''}</p>}
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-semibold">{naira(m.amount)}</p>
+                    <p className="font-semibold">{cash(m.amount)}</p>
                     <p className={`text-xs mt-0.5 ${m.paid ? 'text-green-800 font-semibold' : 'text-neutral-500'}`}>{m.paid ? 'Paid' : isNext ? 'Due now' : 'Later'}</p>
                   </div>
                 </div>
@@ -220,12 +319,32 @@ function InvoiceDocument() {
           </div>
           {!single && (
             <div className="mt-4 ml-auto max-w-xs text-sm space-y-1">
-              <div className="flex justify-between"><span className="text-neutral-600">Total</span><span className="font-semibold">{naira(invoice.total_amount)}</span></div>
-              <div className="flex justify-between"><span className="text-neutral-600">Paid</span><span>{naira(paidTotal)}</span></div>
-              <div className="flex justify-between border-t border-neutral-900 pt-2 mt-2 text-base"><span className="font-semibold">Balance</span><span className="font-bold">{naira(balance)}</span></div>
+              <div className="flex justify-between"><span className="text-neutral-600">Total</span><span className="font-semibold">{cash(invoice.total_amount)}</span></div>
+              <div className="flex justify-between"><span className="text-neutral-600">Paid</span><span>{cash(paidTotal)}</span></div>
+              <div className="flex justify-between border-t border-neutral-900 pt-2 mt-2 text-base"><span className="font-semibold">Balance</span><span className="font-bold">{cash(balance)}</span></div>
             </div>
           )}
         </section>
+
+        {!isReceipt && methods.length > 0 && nextUnpaid >= 0 && (
+          <section className="mt-8 print:hidden">
+            <p className={k}>Pay online</p>
+            {methods.map((way) => (
+              <div key={way} className="mt-3">
+                <button type="button" onClick={() => pay(way)} disabled={paying} className="min-h-11 text-sm font-semibold rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] px-6 py-3 disabled:opacity-50">Pay {cash(milestones[nextUnpaid].amount)} {WAYS[way][0]}</button>
+                <p className="text-xs text-neutral-500 mt-2">{WAYS[way][1]}</p>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {!isReceipt && bank?.address && !methods.includes('usdt') && (
+          <section className="mt-8 rounded-lg border border-neutral-200 bg-[#fbf8f1] p-5">
+            <p className={k}>Pay with {invoice.currency}</p>
+            <p className="text-sm mt-2 font-mono font-semibold break-all">{bank.address}</p>
+            <p className="text-xs text-neutral-500 mt-1">Send only {invoice.currency} on the {bank.network} network. Money sent any other way is lost. Then send us the transaction ID.</p>
+          </section>
+        )}
 
         {!isReceipt && bank?.account_number && (
           <section className="mt-8 rounded-lg border border-neutral-200 bg-[#fbf8f1] p-5">

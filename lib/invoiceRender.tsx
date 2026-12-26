@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { PDFDocument } from 'pdf-lib';
+import { money as format, type PayTo } from '@/lib/money';
 
 export type InvoiceRenderMilestone = { name: string; percentage: number; amount: number; paid: boolean; paid_at?: string | null };
 
@@ -14,7 +15,7 @@ export type InvoiceRenderData = {
   milestones?: InvoiceRenderMilestone[];
   created_at: string;
   status: string;
-  payment_details?: { bank_name?: string; account_name?: string; account_number?: string } | null;
+  payment_details?: PayTo | null;
 };
 
 const WIDTH = 900;
@@ -24,13 +25,13 @@ const LINE = '#e4dccb';
 const GREEN = '#0f4a3a';
 const PAPER = '#fbf8f1';
 
-const money = (cur: string, n: number) => `${cur}${Math.round(Number(n) || 0).toLocaleString('en-NG')}`;
+const money = (cur: string, n: number) => format(n, cur);
 const day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 const label = { display: 'flex', fontSize: 11, letterSpacing: 2, textTransform: 'uppercase' as const, color: MUTED, fontWeight: 700 };
 
 function buildElement(data: InvoiceRenderData) {
-  const cur = data.currency || '₦';
+  const cur = data.currency || 'NGN';
   const milestones = data.milestones || [];
   const isReceipt = data.status === 'PAID';
   const paidTotal = milestones.filter((m) => m.paid).reduce((a, m) => a + Number(m.amount), 0);
@@ -100,6 +101,13 @@ function buildElement(data: InvoiceRenderData) {
         <div style={{ display: 'flex', width: 300, justifyContent: 'space-between', fontSize: 18, fontWeight: 700, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${INK}` }}><div style={{ display: 'flex' }}>Balance</div><div style={{ display: 'flex' }}>{money(cur, balance)}</div></div>
       </div>
 
+      {!isReceipt && bank?.address ? (
+        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 32, padding: 18, border: `1px solid ${LINE}`, borderRadius: 12, background: '#fff' }}>
+          <div style={label}>Pay on the {bank.network} network</div>
+          <div style={{ display: 'flex', fontSize: 15, marginTop: 8 }}>{bank.address}</div>
+        </div>
+      ) : null}
+
       {!isReceipt && bank?.account_number ? (
         <div style={{ display: 'flex', flexDirection: 'column', marginTop: 32, padding: 18, border: `1px solid ${LINE}`, borderRadius: 12, background: '#fff' }}>
           <div style={label}>Pay by bank transfer</div>
@@ -117,7 +125,7 @@ function buildElement(data: InvoiceRenderData) {
 
 export async function renderInvoicePng(data: InvoiceRenderData): Promise<Buffer> {
   const milestoneCount = (data.milestones || []).length;
-  const height = 640 + milestoneCount * 70 + (data.project_title ? 70 : 0) + (data.payment_details?.account_number && data.status !== 'PAID' ? 120 : 0);
+  const height = 640 + milestoneCount * 70 + (data.project_title ? 70 : 0) + ((data.payment_details?.account_number || data.payment_details?.address) && data.status !== 'PAID' ? 120 : 0);
   const image = new ImageResponse(buildElement(data), { width: WIDTH, height });
   const arrayBuffer = await image.arrayBuffer();
   return Buffer.from(arrayBuffer);

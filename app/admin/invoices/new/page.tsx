@@ -9,6 +9,7 @@ import { showToast } from '@/app/components/ui/Toast';
 import PageHeader from '@/app/components/ui/PageHeader';
 import Link from 'next/link';
 import { INVOICE_PRESETS } from '@/lib/invoicePresets';
+import { CURRENCIES, money, payTo, split, round } from '@/lib/money';
 
 export default function NewInvoicePage() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function NewInvoicePage() {
   const [projectTitle, setProjectTitle] = useState('');
   const [projectDescription, setProjectDescription] = useState('');
   const [totalAmount, setTotalAmount] = useState<number>(0);
-  const [currency, setCurrency] = useState('₦');
+  const [currency, setCurrency] = useState('NGN');
 
   // Dynamic deliverables
   const [deliverables, setDeliverables] = useState<Array<{ category: string; items: string[] }>>([
@@ -73,10 +74,12 @@ export default function NewInvoicePage() {
   ]);
 
   // Bank & Signatures
-  const [bankName, setBankName] = useState('Opay');
-  const [accountName, setAccountName] = useState('Richlord Jude');
-  const [accountNumber, setAccountNumber] = useState('8121443666');
+  const [bankName, setBankName] = useState('');
+  const [accountName, setAccountName] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
   
+  const [wallets, setWallets] = useState<{ btc_address?: string; usdt_address?: string; usdt_network?: string }>({});
+
   const [terms, setTerms] = useState<string[]>([
     'Payments made in Nigerian Naira (₦).',
     'Invoices due immediately upon receipt.',
@@ -96,6 +99,7 @@ export default function NewInvoicePage() {
       // Prefill bank / terms / signature from admin-configured invoice defaults
       const { data: defaults } = await supabase.from('invoice_defaults').select('*').eq('id', 1).maybeSingle();
       if (defaults) {
+        setWallets(defaults);
         if (defaults.bank_name) setBankName(defaults.bank_name);
         if (defaults.account_name) setAccountName(defaults.account_name);
         if (defaults.account_number) setAccountNumber(defaults.account_number);
@@ -193,29 +197,16 @@ export default function NewInvoicePage() {
     }
 
     const percentageSum = milestones.reduce((sum, m) => sum + Number(m.percentage), 0);
-    if (percentageSum !== 100) {
+    if (Math.abs(percentageSum - 100) > 0.01) {
       return showToast(`Milestone percentages must sum to 100%. Currently they sum to ${percentageSum}%.`, 'error');
     }
 
     setSaving(true);
 
-    // Calculate Naira amounts for milestones
-    const compiledMilestones = milestones.map(m => ({
-      name: m.name,
-      percentage: m.percentage,
-      amount: Math.round((Number(m.percentage) / 100) * totalAmount),
-      paid: false,
-      delivered: false,
-      paid_at: null,
-      tx_ref: null,
-      trigger: m.trigger
-    }));
+    const total = round(totalAmount, currency);
+    const compiledMilestones = split(milestones, total, currency).map((m) => ({ ...m, paid: false, delivered: false, paid_at: null, tx_ref: null }));
 
-    const paymentDetails = {
-      bank_name: bankName,
-      account_name: accountName,
-      account_number: accountNumber
-    };
+    const paymentDetails = payTo({ ...wallets, bank_name: bankName, account_name: accountName, account_number: accountNumber }, currency);
 
     const payload = {
       invoice_number: invoiceNumber,
@@ -232,12 +223,13 @@ export default function NewInvoicePage() {
       timeline,
       milestones: compiledMilestones,
       payment_details: paymentDetails,
-      terms,
+      // Saved and preset terms name naira; say the invoice's own currency instead.
+      terms: currency === 'NGN' ? terms : terms.map((t) => t.replace(/Nigerian Naira( \(₦\))?/g, CURRENCIES[currency as keyof typeof CURRENCIES].label)),
       developer_signature_name: devSignatureName,
       developer_signature_date: new Date().toISOString(),
       client_signature_name: clientName,
       status: 'PENDING',
-      total_amount: totalAmount,
+      total_amount: total,
       currency
     };
 
@@ -259,7 +251,7 @@ export default function NewInvoicePage() {
   if (loading) return <LoadingScreen label="Loading data..." accent="brand" />;
 
   return (
-    <div className="p-6 md:p-10 space-y-10 max-w-5xl">
+    <div className="p-6 md:p-10 space-y-10 max-w-5xl mx-auto">
       <PageHeader
         title="New invoice"
         description="Pick the kind of work, adjust the details, and send."
@@ -340,8 +332,8 @@ export default function NewInvoicePage() {
             <div>
               <label className="text-[10px] text-secondary uppercase font-bold ml-1 block mb-2">Total Project Cost *</label>
               <div className="flex gap-2">
-                <input type="text" className="w-16 bg-primary border border-theme rounded-xl p-3 text-primary text-sm font-bold text-center" value={currency} onChange={e => setCurrency(e.target.value)} title="Currency Symbol" />
-                <input type="number" className="flex-1 bg-primary border border-theme rounded-xl p-3 text-primary text-sm font-mono font-black" value={totalAmount} onChange={e => setTotalAmount(Number(e.target.value))} />
+                <select className="w-28 bg-primary border border-theme rounded-xl p-3 text-primary text-sm font-bold" value={currency} onChange={e => setCurrency(e.target.value)} aria-label="Currency">{Object.entries(CURRENCIES).map(([code, c]) => <option key={code} value={code}>{c.label}</option>)}</select>
+                <input type="number" min="0" step="any" inputMode="decimal" className="flex-1 min-w-0 bg-primary border border-theme rounded-xl p-3 text-primary text-sm font-mono font-black" value={totalAmount} onChange={e => setTotalAmount(Number(e.target.value))} />
               </div>
             </div>
             <div className="md:col-span-3">
@@ -436,7 +428,7 @@ export default function NewInvoicePage() {
                   <button type="button" onClick={() => removeMilestone(idx)} className="text-secondary hover:text-red-400 transition block mx-auto mt-2"><lucide.Trash2 className="w-4 h-4" /></button>
                 </div>
                 <div className="col-span-12 text-right text-xs font-mono font-black text-accent">
-                  Calculated Share: {currency}{(Math.round((Number(m.percentage) / 100) * totalAmount)).toLocaleString()}
+                  Calculated Share: {money((Number(m.percentage) / 100) * totalAmount, currency)}
                 </div>
               </div>
             ))}
